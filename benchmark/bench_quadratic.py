@@ -1,4 +1,4 @@
-"""Reproduce the quadratic scan-loop behavior.
+"""Reproduce quadratic behavior.
 
 ``LinkifyIt.match()`` exhibits quadratic slowdown on text containing many fuzzy
 email candidates. The scan loop in ``linkify_it/main.py`` repeatedly slices the
@@ -21,6 +21,7 @@ Usage::
     python benchmark/bench_quadratic.py
     python benchmark/bench_quadratic.py --max-kb 64    # full advisory table
     python benchmark/bench_quadratic.py --suite render
+    python benchmark/bench_quadratic.py --suite path --max-kb 48
 """
 
 import argparse
@@ -54,6 +55,11 @@ EMAIL_UNIT = "a@b.com "
 # "mailto:" repeated. The ":" is a valid email-name char, so "mailto:mailto:..."
 # chains into O(n) schema hits, each running the validator to the end of the tail.
 MAILTO_UNIT = "mailto:"
+
+# Each opener in "[({" separates the next fuzzy link and starts an unclosed path
+# pair in the preceding one. Every match scans the remaining whitespace-free run
+# for a closing delimiter that is not there.
+PATH_PAIR_UNIT = "(example.com/"
 
 # Consumed by an inline rule first, so this payload should stay linear.
 HTTP_UNIT = "http://a.com "
@@ -93,7 +99,7 @@ def warm_up(fn: TimedCall, unit: str) -> None:
 
 
 def doubling_sizes(max_kb: int, start_kb: int = 4) -> Iterator[int]:
-    """Yield 4, 8, 16, ... kibibytes up to and including ``max_kb``."""
+    """Yield doubling kibibyte sizes up to and including ``max_kb``."""
     kb = start_kb
     while kb <= max_kb:
         yield kb
@@ -119,6 +125,7 @@ def run_scaling(
     fn: TimedCall,
     max_kb: int,
     reported: dict[int, float] | None = None,
+    start_kb: int = 4,
 ) -> None:
     """Time ``fn`` over doubling payload sizes and print a scaling table."""
     print(f"=== {title} ===")
@@ -134,7 +141,7 @@ def run_scaling(
 
     previous: float | None = None
     ratios: list[float] = []
-    for kb in doubling_sizes(max_kb):
+    for kb in doubling_sizes(max_kb, start_kb):
         text = repeat_to(unit, kb)
         elapsed = measure(fn, text)
         n = len(text)
@@ -185,6 +192,17 @@ def suite_mailto(max_kb: int) -> None:
         MAILTO_UNIT,
         linkify.match,
         max_kb,
+    )
+
+
+def suite_path(max_kb: int) -> None:
+    linkify = LinkifyIt()
+    run_scaling(
+        "unclosed parenthesis in fuzzy-link path, LinkifyIt.match()",
+        PATH_PAIR_UNIT,
+        linkify.match,
+        max_kb,
+        start_kb=6,
     )
 
 
@@ -250,6 +268,7 @@ def suite_controls(max_kb: int) -> None:
 SUITES: dict[str, Callable[[int], None]] = {
     "email": suite_email,
     "mailto": suite_mailto,
+    "path": suite_path,
     "render": suite_render,
     "controls": suite_controls,
 }

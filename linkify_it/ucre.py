@@ -111,6 +111,9 @@ def _re_host_terminator(opts):
 
 
 def _re_src_path(opts):
+    # Bound paired-scope scans so repeated unclosed delimiters cannot rescan the
+    # entire remaining input (quadratic). Limit values are taken from linkify-it v6;
+    # the rest of the pattern intentionally stays as in v5.
     src_path = (
         "(?:"
         + "[/?#]"
@@ -122,19 +125,19 @@ def _re_src_path(opts):
         + "|[()[\\]{}.,\"'?!\\-;]).|"
         + "\\[(?:(?!"
         + SRC_ZCC
-        + "|\\]).)*\\]|"
+        + "|\\]).){0,1000}\\]|"
         + "\\((?:(?!"
         + SRC_ZCC
-        + "|[)]).)*\\)|"
+        + "|[)]).){0,1000}\\)|"
         + "\\{(?:(?!"
         + SRC_ZCC
-        + "|[}]).)*\\}|"
+        + "|[}]).){0,1000}\\}|"
         + '\\"(?:(?!'
         + SRC_ZCC
-        + '|["]).)+\\"|'
+        + '|["]).){1,100}\\"|'
         + "\\'(?:(?!"
         + SRC_ZCC
-        + "|[']).)+\\'|"
+        + "|[']).){1,100}\\'|"
         + "\\'(?="
         + SRC_PSEUDO_LETTER
         + "|[-])|"
