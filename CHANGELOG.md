@@ -1,5 +1,12 @@
 # Change Log
 
+## v2.2.1 (2026-12-13)
+
+Security release: `LinkifyIt.match()` was quadratic on untrusted input with long or repeated link paths.
+
+- Limit bracket and quote pair scans in a link path ([GHSA-5p95-xj9j-q66f](https://github.com/tsutsu3/linkify-it-py/security/advisories/GHSA-5p95-xj9j-q66f))
+- Limit schema validator scans to 10,000 characters. **Behavior change**: a URL with more than 10,000 characters after the schema is cut at that length ([GHSA-86qm-mc9q-cjmp](https://github.com/tsutsu3/linkify-it-py/security/advisories/GHSA-86qm-mc9q-cjmp))
+
 ## v2.2.0 (2026-08-29)
 
 - Fix astral-plane Unicode handling in links, including host names and link terminators ([#87](https://github.com/tsutsu3/linkify-it-py/pull/87))
