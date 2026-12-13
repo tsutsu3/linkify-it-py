@@ -22,6 +22,7 @@ Usage::
     python benchmark/bench_quadratic.py --max-kb 64    # full advisory table
     python benchmark/bench_quadratic.py --suite render
     python benchmark/bench_quadratic.py --suite path --max-kb 48
+    python benchmark/bench_quadratic.py --suite schema_path --max-kb 64
 """
 
 import argparse
@@ -61,8 +62,17 @@ MAILTO_UNIT = "mailto:"
 # for a closing delimiter that is not there.
 PATH_PAIR_UNIT = "(example.com/"
 
+# Same unclosed pairs, but each link has a schema, so every "http:" hit runs the
+# http: validator over the rest of the text. Use "[" or "{" for the other pairs.
+SCHEMA_PATH_PAIR_UNIT = "http://example.com/("
+
+# One long http: link with a "://" every 20 chars. Each "://" hit runs the "//"
+# validator, whose path scan reaches the end of the text before the hit is
+# rejected for following a ":".
+SCHEMA_PATH_UNIT = "http://example.com/a"
+
 # Consumed by an inline rule first, so this payload should stay linear.
-HTTP_UNIT = "http://a.com "
+HTTP_UNIT = "http://example.com "
 
 # Timings published in GHSA-8m2q-wq3r-6hq8, measured by the reporter through
 # MarkdownIt("gfm-like").render() against linkify-it-py 2.1.0.
@@ -206,6 +216,22 @@ def suite_path(max_kb: int) -> None:
     )
 
 
+def suite_schema_path(max_kb: int) -> None:
+    linkify = LinkifyIt()
+    run_scaling(
+        "unclosed parenthesis in schema-link path, LinkifyIt.match()",
+        SCHEMA_PATH_PAIR_UNIT,
+        linkify.match,
+        max_kb,
+    )
+    run_scaling(
+        '"//" validator on unseparated schema links, LinkifyIt.match()',
+        SCHEMA_PATH_UNIT,
+        linkify.match,
+        max_kb,
+    )
+
+
 def suite_render(max_kb: int) -> None:
     """Reproduce the advisory's own configuration, end to end."""
     if not require_markdown_it():
@@ -269,6 +295,7 @@ SUITES: dict[str, Callable[[int], None]] = {
     "email": suite_email,
     "mailto": suite_mailto,
     "path": suite_path,
+    "schema_path": suite_schema_path,
     "render": suite_render,
     "controls": suite_controls,
 }

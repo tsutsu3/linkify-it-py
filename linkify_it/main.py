@@ -7,6 +7,9 @@ from .ucre import build_re
 # py>=37: re.Pattern, else: _sre.SRE_Pattern
 RE_TYPE = type(re.compile(r""))
 
+# linkify-it v6 maxLength: how far one schema validator call may scan.
+MAX_LENGTH = 10000
+
 
 def _escape_re(string):
     return re.sub(r"([.?*+^$[\]\\(){}|-])", r"\\\1", string)
@@ -165,7 +168,7 @@ class LinkifyIt:
                 flags=re.IGNORECASE,
             )
 
-        founds = self.re["http"].match(text, pos)
+        founds = self.re["http"].match(text, pos, pos + MAX_LENGTH)
         if founds:
             return len(founds.group())
 
@@ -188,14 +191,17 @@ class LinkifyIt:
                 flags=re.IGNORECASE,
             )
 
-        founds = self.re["not_http"].match(text, pos)
+        # Reject "//" after ":" or "/" before running the pattern. The result is
+        # the same either way, but checking first skips a path scan for every
+        # "://" inside a link with a schema.
+        if pos >= 3 and text[pos - 3] == ":":
+            return 0
+
+        if pos >= 3 and text[pos - 3] == "/":
+            return 0
+
+        founds = self.re["not_http"].match(text, pos, pos + MAX_LENGTH)
         if founds:
-            if pos >= 3 and text[pos - 3] == ":":
-                return 0
-
-            if pos >= 3 and text[pos - 3] == "/":
-                return 0
-
             return len(founds.group(0))
 
         return 0
@@ -207,7 +213,7 @@ class LinkifyIt:
                 flags=re.IGNORECASE,
             )
 
-        founds = self.re["mailto"].match(text, pos)
+        founds = self.re["mailto"].match(text, pos, pos + MAX_LENGTH)
         if founds:
             return len(founds.group(0))
 

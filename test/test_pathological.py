@@ -3,6 +3,7 @@
 import pytest
 
 from linkify_it import LinkifyIt
+from linkify_it.main import MAX_LENGTH
 
 TIMEOUT_SECONDS = 10
 
@@ -40,6 +41,56 @@ def test_should_not_hang_on_repeated_unclosed_path_pairs(opener):
     assert matches is not None
     assert len(matches) == text.count(unit)
     assert all(match.raw == "example.com/" for match in matches)
+
+
+@pytest.mark.parametrize("opener", "[({")
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_repeated_unclosed_pairs_after_schema_links(opener):
+    # Same as above, but each link has a schema, so every "http:" hit runs the
+    # http: validator over the rest of the text.
+    unit = "http://example.com/" + opener
+    text = unit * (256 * 1024 // len(unit))
+
+    matches = LinkifyIt().match(text)
+
+    assert matches is not None
+    assert len(matches) == text.count(unit)
+    assert all(match.raw == "http://example.com/" for match in matches)
+
+
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_schema_links_without_separators():
+    # ~256 KiB input.
+    # Each "://" hit runs the "//" validator to the end of the text => O(n^2).
+    text = "http://example.com/a" * (256 * 1024 // len("http://example.com/a"))
+
+    matches = LinkifyIt().match(text)
+
+    assert matches is not None
+    assert matches[0].index == 0
+    assert matches[0].schema == "http:"
+
+
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_schema_links_joined_by_punctuation():
+    # ~256 KiB input.
+    # Each "http:" hit runs the http: validator to the end of the text => O(n^2).
+    unit = "http://example.com/a,"
+    LinkifyIt().match(unit * (256 * 1024 // len(unit)))
+
+
+@pytest.mark.parametrize("schema", ["http:", "//"])
+def test_schema_link_length_limit(schema):
+    # A validator scans at most MAX_LENGTH chars after the schema.
+    prefix = schema + ("//" if schema != "//" else "") + "example.com/"
+    linkify = LinkifyIt()
+
+    accepted = prefix + "a" * (len(schema) + MAX_LENGTH - len(prefix))
+    assert linkify.match(accepted)[0].raw == accepted
+
+    too_long = accepted + "a"
+    assert linkify.match(too_long)[0].raw == accepted
+    assert len(linkify.match(too_long)[0].raw) == len(too_long) - 1
 
 
 @pytest.mark.parametrize(
