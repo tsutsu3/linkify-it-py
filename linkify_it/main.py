@@ -180,7 +180,9 @@ class LinkifyIt:
             # tlds update.
             self.re["not_http"] = re.compile(
                 self.re["src_auth"]
-                + "(?:localhost|(?:(?:"
+                + "(?:localhost|"
+                + self.re["src_ip6_host"]
+                + "|(?:(?:"
                 + self.re["src_domain"]
                 + ")\\.)+"
                 + self.re["src_domain_root"]
@@ -209,7 +211,7 @@ class LinkifyIt:
     def _validate_mailto(self, text, pos):
         if not self.re.get("mailto"):
             self.re["mailto"] = re.compile(
-                self.re["src_email_name"] + "@" + self.re["src_host_strict"],
+                self.re["src_email_name"] + "@" + self.re["src_mail_host_strict"],
                 flags=re.IGNORECASE,
             )
 

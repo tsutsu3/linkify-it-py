@@ -24,6 +24,28 @@ SRC_IP4 = (
     + "2[0-4][0-9]|[01]?[0-9][0-9]?)"
 )
 
+# IPv6 address (RFC 3986), without the square brackets.
+SRC_H16 = "[0-9A-Fa-f]{1,4}"
+# RFC 3986 `dec-octet`: no leading zeros in the IPv4 part of an IPv6 address
+SRC_DEC_OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])"
+SRC_LS32 = f"(?:(?:{SRC_H16}:{SRC_H16})|(?:{SRC_DEC_OCTET}[.]){{3}}{SRC_DEC_OCTET})"
+
+SRC_IP6_ADDR = (
+    "(?:"
+    f"(?:{SRC_H16}:){{6}}{SRC_LS32}|"
+    f"::(?:{SRC_H16}:){{5}}{SRC_LS32}|"
+    f"(?:{SRC_H16})?::(?:{SRC_H16}:){{4}}{SRC_LS32}|"
+    f"(?:(?:{SRC_H16}:){{0,1}}{SRC_H16})?::(?:{SRC_H16}:){{3}}{SRC_LS32}|"
+    f"(?:(?:{SRC_H16}:){{0,2}}{SRC_H16})?::(?:{SRC_H16}:){{2}}{SRC_LS32}|"
+    f"(?:(?:{SRC_H16}:){{0,3}}{SRC_H16})?::{SRC_H16}:{SRC_LS32}|"
+    f"(?:(?:{SRC_H16}:){{0,4}}{SRC_H16})?::{SRC_LS32}|"
+    f"(?:(?:{SRC_H16}:){{0,5}}{SRC_H16})?::{SRC_H16}|"
+    f"(?:(?:{SRC_H16}:){{0,6}}{SRC_H16})?::"
+    ")"
+)
+
+SRC_IP6_HOST = "\\[" + SRC_IP6_ADDR + "\\]"
+
 # Prohibit any of "@/[]()" in user/pass to avoid wrong domain fetch.
 # Length is capped to exclude possible rescans till the end and avoid O(n^2)
 # DoS. No standard limit, just take something reasonable.
@@ -67,6 +89,8 @@ SRC_DOMAIN = (
 
 SRC_HOST = (
     "(?:"
+    + SRC_IP6_HOST
+    + "|"
     +
     # Don't need IP check, because digits are already allowed in normal domain names
     # SRC_IP4 +
@@ -75,6 +99,21 @@ SRC_HOST = (
     + SRC_DOMAIN
     + ")\\.)*"
     + SRC_DOMAIN  # _root
+    + ")"
+    + ")"
+)
+
+# A mail host can be an address literal, `[IPv6:...]` (RFC 5321).
+SRC_MAIL_HOST = (
+    "(?:"
+    + "\\[IPv6:"
+    + SRC_IP6_ADDR
+    + "\\]"
+    + "|"
+    + "(?:(?:(?:"
+    + SRC_DOMAIN
+    + ")\\.)*"
+    + SRC_DOMAIN
     + ")"
     + ")"
 )
@@ -185,6 +224,8 @@ def build_re(opts):
     """
     SRC_HOST_STRICT = SRC_HOST + _re_host_terminator(opts)
 
+    SRC_MAIL_HOST_STRICT = SRC_MAIL_HOST + _re_host_terminator(opts)
+
     TPL_HOST_FUZZY_STRICT = TPL_HOST_FUZZY + _re_host_terminator(opts)
 
     SRC_HOST_PORT_STRICT = SRC_HOST + SRC_PORT + _re_host_terminator(opts)
@@ -218,6 +259,8 @@ def build_re(opts):
         "src_ZCc": SRC_ZCC,
         "src_pseudo_letter": SRC_PSEUDO_LETTER,
         "src_ip4": SRC_IP4,
+        "src_ip6_addr": SRC_IP6_ADDR,
+        "src_ip6_host": SRC_IP6_HOST,
         "src_auth": SRC_AUTH,
         "src_port": SRC_PORT,
         "src_host_terminator": _re_host_terminator(opts),
@@ -230,6 +273,8 @@ def build_re(opts):
         "tpl_host_fuzzy": TPL_HOST_FUZZY,
         "tpl_host_no_ip_fuzzy": TPL_HOST_NO_IP_FUZZY,
         "src_host_strict": SRC_HOST_STRICT,
+        "src_mail_host": SRC_MAIL_HOST,
+        "src_mail_host_strict": SRC_MAIL_HOST_STRICT,
         "tpl_host_fuzzy_strict": TPL_HOST_FUZZY_STRICT,
         "src_host_port_strict": SRC_HOST_PORT_STRICT,
         "tpl_host_port_fuzzy_strict": TPL_HOST_PORT_FUZZY_STRICT,
