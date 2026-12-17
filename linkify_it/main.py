@@ -16,7 +16,8 @@ def _escape_re(string):
     return re.sub(r"([.?*+^$[\]\\(){}|-])", r"\\\1", string)
 
 
-def _is_anchored(regex):
+# Only called on Python 3.10; the coverage upload runs on 3.12.
+def _is_anchored(regex):  # pragma: no cover
     """Whether a validator regex can only match at the start of the text.
 
     Only a top-level leading ``^`` or ``\\A`` counts. Anything else, such as
