@@ -1,5 +1,13 @@
 # Change Log
 
+## v2.2.2 (2026-12-17)
+
+Security release: `LinkifyIt.match()` and `LinkifyIt.test()` could take exponential time on host names with many punycode labels, and quadratic time with custom schemas that use a regex validator.
+
+- Fix exponential backtracking on host names with repeated `xn--` labels, port of linkify-it 5.0.4 (upstream [GHSA-x9jh-v8j6-qjhm](https://github.com/advisories/GHSA-x9jh-v8j6-qjhm)). **Behavior change**: invalid punycode labels that end in a hyphen, such as `xn--a-.com`, are no longer linkified ([GHSA-fj9h-gqwv-q7cp](https://github.com/tsutsu3/linkify-it-py/security/advisories/GHSA-fj9h-gqwv-q7cp))
+- Limit regex validators of custom schemas to 10,000 characters after the prefix. **Behavior change**: a custom schema link with more than 10,000 characters after the prefix is cut at that length ([GHSA-h7gc-wg7m-9242](https://github.com/tsutsu3/linkify-it-py/security/advisories/GHSA-h7gc-wg7m-9242), [#94](https://github.com/tsutsu3/linkify-it-py/pull/94))
+- Add support for Python 3.15 ([#90](https://github.com/tsutsu3/linkify-it-py/pull/90)) by [@Jackenmen](https://github.com/Jackenmen)
+
 ## v2.2.1 (2026-12-13)
 
 Security release: `LinkifyIt.match()` was quadratic on untrusted input with long or repeated link paths.
