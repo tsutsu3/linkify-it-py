@@ -138,11 +138,13 @@ def _re_src_path(opts):
         + "\\'(?:(?!"
         + SRC_ZCC
         + "|[']).){1,100}\\'|"
+        # allow unpaired apostrophes in `I'm_king`, `10'-x`
+        # and Odysee links like `words':0` (#109)
         + "\\'(?="
         + SRC_PSEUDO_LETTER
-        + "|[-])|"
-        + "\\.{2,}[a-zA-Z0-9%/&]|"
-        # google has many dots in "google search" links (#66, #81).
+        + "|[-]|:[a-zA-Z0-9])|"
+        + "\\.{2,}[:]?[a-zA-Z0-9%/&]|"
+        # 1. google has many dots in "google search" links (#66, #81).
         # github has ... in commit range links,
         # ReSTRICT to
         # - english
@@ -150,6 +152,8 @@ def _re_src_path(opts):
         # - parts of file path
         # - params separator
         # until more examples found.
+        #
+        # 2. Allow `..:XX` for Odysee links (optional `:`), #100
         + "\\.(?!"
         + SRC_ZCC
         + "|[.]|$)|"
