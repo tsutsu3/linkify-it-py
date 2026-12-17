@@ -1,20 +1,9 @@
-"""Reproduce quadratic behavior.
+"""Measure how linkification time grows with the input.
 
-``LinkifyIt.match()`` exhibits quadratic slowdown on text containing many fuzzy
-email candidates. The scan loop in ``linkify_it/main.py`` repeatedly slices the
-remaining tail and runs an unanchored ``re.search`` over it on each iteration.
-
-Two upstream JavaScript fixes were never ported to this package:
-
-* linkify-it 5.0.1 -- GHSA-22p9-wv53-3rq4 / CVE-2026-48801
-  "Quadratic algorithmic complexity in LinkifyIt#match scan loop"
-* linkify-it 5.0.2 -- GHSA-v245-v573-v5vm / CVE-2026-59887
-  "Quadratic-complexity DoS via the ``mailto:`` validator scan-loop"
-
-This benchmark covers both cases, along with controls that isolate linkify as
-the source of the slowdown. Run it before and after porting the upstream fixes:
-the ``ratio`` column should fall from roughly 4x per input doubling (quadratic)
-to roughly 2x (linear).
+Most suites double the input size on each row. With those suites, a time ratio
+near 2x suggests linear growth and a ratio near 4x suggests quadratic growth.
+The ``punycode`` suite adds labels to a single host candidate on each row.
+Each time ratio compares the current row with the previous one.
 
 Usage::
 
@@ -23,6 +12,7 @@ Usage::
     python benchmark/bench_quadratic.py --suite render
     python benchmark/bench_quadratic.py --suite path --max-kb 48
     python benchmark/bench_quadratic.py --suite schema_path --max-kb 64
+    python benchmark/bench_quadratic.py --suite punycode --max-labels 22
     python benchmark/bench_quadratic.py --suite custom_schema --max-kb 64
 """
 
@@ -73,6 +63,17 @@ SCHEMA_PATH_PAIR_UNIT = "http://example.com/("
 # rejected for following a ":".
 SCHEMA_PATH_UNIT = "http://example.com/a"
 
+# Inputs for the Punycode host regression (upstream GHSA-x9jh-v8j6-qjhm).
+PUNYCODE_LABEL = "xn--aa."
+PUNYCODE_INPUT_SUFFIX = "xn--aa_ "
+
+PUNYCODE_LINK_PREFIXES: dict[str, str] = {
+    "fuzzy link": "",
+    "HTTP URL": "http://",
+    "protocol-relative URL": " //",
+    "mailto link": "mailto:a@",
+    "fuzzy email": "a@",
+}
 # The validator rejects each prefix immediately.
 CUSTOM_SCHEMA_PREFIX_UNIT = "skype:-"
 
@@ -191,6 +192,45 @@ def run_scaling(
     print()
 
 
+def run_punycode_scaling(
+    title: str, link_prefix: str, fn: TimedCall, max_labels: int
+) -> None:
+    """Time one host candidate per call as its Punycode label count grows."""
+    first_label_count = 12
+    label_count_step = 2
+
+    print(f"=== {title} ===")
+    print(f"{'repeated labels':>15} {'bytes':>11} {'time (ms)':>12} {'vs. prev.':>9}")
+
+    fn(link_prefix + PUNYCODE_LABEL + PUNYCODE_INPUT_SUFFIX)  # Warm up regex caches.
+
+    previous_elapsed: float | None = None
+    ratios: list[float] = []
+    for label_count in range(first_label_count, max_labels + 1, label_count_step):
+        candidate = link_prefix + PUNYCODE_LABEL * label_count + PUNYCODE_INPUT_SUFFIX
+        elapsed = measure(fn, candidate)
+
+        if not previous_elapsed:
+            ratio = "--"
+        else:
+            ratios.append(elapsed / previous_elapsed)
+            ratio = f"{ratios[-1]:.2f}x"
+        previous_elapsed = elapsed
+
+        print(
+            f"{label_count:>15} {len(candidate):>11} "
+            f"{elapsed * 1000:>12.3f} {ratio:>9}",
+            flush=True,
+        )
+
+    if ratios:
+        mean_ratio = sum(ratios) / len(ratios)
+        print(f"-> Mean time ratio is {mean_ratio:.2f}x per {label_count_step} labels")
+    else:
+        print("-> At least two timed rows are needed for a time ratio")
+    print()
+
+
 def require_markdown_it() -> bool:
     """Return ``True`` if markdown-it-py is importable, else explain and skip."""
     if MarkdownIt is not None:
@@ -244,6 +284,23 @@ def suite_schema_path(max_kb: int) -> None:
         SCHEMA_PATH_UNIT,
         linkify.match,
         max_kb,
+    )
+
+
+def suite_punycode(max_labels: int) -> None:
+    linkify = LinkifyIt()
+    for link_type, link_prefix in PUNYCODE_LINK_PREFIXES.items():
+        run_punycode_scaling(
+            f"LinkifyIt.match() with Punycode ({link_type})",
+            link_prefix,
+            linkify.match,
+            max_labels,
+        )
+    run_punycode_scaling(
+        "LinkifyIt.test() with Punycode (fuzzy link)",
+        "",
+        linkify.test,
+        max_labels,
     )
 
 
@@ -341,6 +398,10 @@ def suite_controls(max_kb: int) -> None:
     )
 
 
+LABEL_COUNT_SUITES: dict[str, Callable[[int], None]] = {
+    "punycode": suite_punycode,
+}
+
 SUITES: dict[str, Callable[[int], None]] = {
     "email": suite_email,
     "mailto": suite_mailto,
@@ -366,17 +427,28 @@ def main() -> None:
     )
     parser.add_argument(
         "--suite",
-        choices=["all", *SUITES],
+        choices=["all", *SUITES, *LABEL_COUNT_SUITES],
         default="all",
         help="which measurement to run (default: all)",
+    )
+    parser.add_argument(
+        "--max-labels",
+        type=int,
+        default=20,
+        help="maximum number of repeated labels for the punycode suite (default 20)",
     )
     args = parser.parse_args()
 
     print_environment()
 
-    names = list(SUITES) if args.suite == "all" else [args.suite]
-    for name in names:
-        SUITES[name](args.max_kb)
+    suite_names = (
+        [*SUITES, *LABEL_COUNT_SUITES] if args.suite == "all" else [args.suite]
+    )
+    for suite_name in suite_names:
+        if suite_name in LABEL_COUNT_SUITES:
+            LABEL_COUNT_SUITES[suite_name](args.max_labels)
+        else:
+            SUITES[suite_name](args.max_kb)
 
 
 if __name__ == "__main__":

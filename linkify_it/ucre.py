@@ -47,10 +47,10 @@ SRC_XN = "xn--[a-z0-9\\-]{1,59}"
 # Allow letters & digits (http:#test1)
 SRC_DOMAIN_ROOT = "(?:" + SRC_XN + "|" + SRC_PSEUDO_LETTER + "{1,63}" + ")"
 
+# The last alternative already covers punycode labels. A separate `xn--`
+# branch would cause exponential backtracking (GHSA-x9jh-v8j6-qjhm).
 SRC_DOMAIN = (
     "(?:"
-    + SRC_XN
-    + "|"
     + "(?:"
     + SRC_PSEUDO_LETTER
     + ")"
