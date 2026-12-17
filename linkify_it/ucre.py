@@ -152,7 +152,7 @@ def _re_src_path(opts):
         # until more examples found.
         + "\\.(?!"
         + SRC_ZCC
-        + "|[.]|$)|"
+        + "|[.)]|$)|"
         + ("\\-(?!--(?:[^-]|$))(?:-*)|" if opts.get("---") else "\\-+|")
         + ",(?!"
         + SRC_ZCC
