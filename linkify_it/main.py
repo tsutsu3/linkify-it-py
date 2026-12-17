@@ -1,5 +1,6 @@
 import copy
 import re
+import sys
 import types
 
 from .ucre import build_re
@@ -13,6 +14,38 @@ MAX_LENGTH = 10000
 
 def _escape_re(string):
     return re.sub(r"([.?*+^$[\]\\(){}|-])", r"\\\1", string)
+
+
+def _is_anchored(regex):
+    """Whether a validator regex can only match at the start of the text.
+
+    Only a top-level leading ``^`` or ``\\A`` counts. Anything else, such as
+    ``^a|b`` or ``(^a)``, is reported as not anchored.
+    """
+    # Only used on Python 3.10: sre_parse is deprecated since Python 3.11.
+    import sre_constants
+    import sre_parse
+
+    try:
+        if isinstance(regex, str):
+            parsed = sre_parse.parse(regex, re.IGNORECASE)
+        else:
+            parsed = sre_parse.parse(regex.pattern, regex.flags)
+    except re.error:
+        # Reported when the validator runs, as on other Python versions.
+        return False
+
+    if not len(parsed):
+        return False
+
+    op, where = parsed[0]
+    if op is not sre_constants.AT:
+        return False
+
+    if where is sre_constants.AT_BEGINNING:
+        return not parsed.state.flags & re.MULTILINE
+
+    return where is sre_constants.AT_BEGINNING_STRING
 
 
 def _index_of(text, search_value):
@@ -222,13 +255,18 @@ class LinkifyIt:
         return 0
 
     def _create_validator(self, regex):
+        # Python 3.10 search() tries every position even if the pattern starts
+        # with "^". match() gives the same result and stops at the first one.
+        use_match = sys.version_info < (3, 11) and _is_anchored(regex)
+        find = re.match if use_match else re.search
+
         def func(text, pos):
             tail = text[pos : pos + MAX_LENGTH]
             if isinstance(regex, str):
-                founds = re.search(regex, tail, flags=re.IGNORECASE)
+                founds = find(regex, tail, flags=re.IGNORECASE)
             else:
                 # re.Pattern
-                founds = re.search(regex, tail)
+                founds = find(regex, tail)
 
             if founds:
                 return len(founds.group(0))

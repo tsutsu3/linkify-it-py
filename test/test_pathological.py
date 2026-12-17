@@ -190,6 +190,39 @@ def test_custom_schema_pattern_starts_after_schema(use_compiled_regex):
     assert matches[0].index == len("call ")
 
 
+@pytest.mark.parametrize(
+    ("pattern", "tail", "expected_length"),
+    [
+        (r"^b", "ab", 0),
+        (r"\Ab", "ab", 0),
+        (r"(?m)\Ab", "a\nb", 0),
+        # These can match after the start, so they must keep using search().
+        (r"b", "ab", 1),
+        (r"\bb", "a b", 1),
+        (r"^x|b", "ab", 1),
+        (r"(?m)^b", "a\nb", 1),
+        (r"", "ab", 0),
+    ],
+)
+@pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
+def test_custom_schema_pattern_anchoring(
+    pattern, tail, expected_length, use_compiled_regex
+):
+    validate = LinkifyIt()._create_validator(
+        _regex_validator(pattern, use_compiled_regex)
+    )
+
+    assert validate("git:" + tail, len("git:")) == expected_length
+
+
+def test_invalid_custom_schema_pattern_raises_when_validator_runs():
+    # add() accepts the pattern. The error is raised on first use.
+    linkify = LinkifyIt().add("git:", {"validate": r"^("})
+
+    with pytest.raises(re.error):
+        linkify.match("git:a")
+
+
 @pytest.mark.parametrize("schema", ["http:", "//"])
 def test_schema_link_length_limit(schema):
     # A validator scans at most MAX_LENGTH chars after the schema.
