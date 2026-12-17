@@ -23,10 +23,12 @@ Usage::
     python benchmark/bench_quadratic.py --suite render
     python benchmark/bench_quadratic.py --suite path --max-kb 48
     python benchmark/bench_quadratic.py --suite schema_path --max-kb 64
+    python benchmark/bench_quadratic.py --suite custom_schema --max-kb 64
 """
 
 import argparse
 import platform
+import re
 import time
 from collections.abc import Callable, Iterator
 
@@ -70,6 +72,19 @@ SCHEMA_PATH_PAIR_UNIT = "http://example.com/("
 # validator, whose path scan reaches the end of the text before the hit is
 # rejected for following a ":".
 SCHEMA_PATH_UNIT = "http://example.com/a"
+
+# The validator rejects each prefix immediately.
+CUSTOM_SCHEMA_PREFIX_UNIT = "skype:-"
+
+# Larger inputs make text-copying costs easier to measure.
+PREFIX_SIZE_MULTIPLIER = 32
+
+# The validator scans the remaining text before rejecting each prefix.
+CUSTOM_SCHEMA_TAIL_SCAN_UNIT = "git:"
+
+# Start above MAX_LENGTH (10,000 chars). Below it the bounded scan still reaches
+# the end of the text, so those sizes stay quadratic even after the fix.
+TAIL_SCAN_START_KB = 16
 
 # Consumed by an inline rule first, so this payload should stay linear.
 HTTP_UNIT = "http://example.com "
@@ -232,6 +247,41 @@ def suite_schema_path(max_kb: int) -> None:
     )
 
 
+def suite_custom_schema(max_kb: int) -> None:
+    """Time custom schemas with string and compiled regex validators."""
+    cases = [
+        (
+            "skype:",
+            r"^[a-z0-9.]+",
+            CUSTOM_SCHEMA_PREFIX_UNIT,
+            "repeated custom schema prefixes",
+            PREFIX_SIZE_MULTIPLIER,
+            4 * PREFIX_SIZE_MULTIPLIER,
+        ),
+        (
+            "git:",
+            r"^\S+(?=\s)",
+            CUSTOM_SCHEMA_TAIL_SCAN_UNIT,
+            "custom schema tail scan",
+            1,
+            TAIL_SCAN_START_KB,
+        ),
+    ]
+    for schema, pattern, unit, label, size_multiplier, start_kb in cases:
+        for validator_type, validator in (
+            ("str", pattern),
+            ("re.Pattern", re.compile(pattern, flags=re.IGNORECASE)),
+        ):
+            linkify = LinkifyIt().add(schema, {"validate": validator})
+            run_scaling(
+                f"{label}, {validator_type} validator, LinkifyIt.match()",
+                unit,
+                linkify.match,
+                max_kb * size_multiplier,
+                start_kb=start_kb,
+            )
+
+
 def suite_render(max_kb: int) -> None:
     """Reproduce the advisory's own configuration, end to end."""
     if not require_markdown_it():
@@ -296,6 +346,7 @@ SUITES: dict[str, Callable[[int], None]] = {
     "mailto": suite_mailto,
     "path": suite_path,
     "schema_path": suite_schema_path,
+    "custom_schema": suite_custom_schema,
     "render": suite_render,
     "controls": suite_controls,
 }

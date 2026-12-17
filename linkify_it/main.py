@@ -154,7 +154,9 @@ class LinkifyIt:
     # optimization, so `re.search` rescans the whole tail -- together that is
     # quadratic on inputs like `mailto:mailto:...`. Schemas registered through
     # `add()` keep the sliced form: their patterns are documented to start
-    # with `^`, which cannot match at a non-zero position.
+    # with `^`, which cannot match at a non-zero position. Their slice stops at
+    # `pos + MAX_LENGTH`, like upstream v6 `testSchemaAt()`, so neither the copy
+    # nor the search grows with the rest of the text.
 
     def _validate_http(self, text, pos):
         if not self.re.get("http"):
@@ -221,7 +223,7 @@ class LinkifyIt:
 
     def _create_validator(self, regex):
         def func(text, pos):
-            tail = text[pos:]
+            tail = text[pos : pos + MAX_LENGTH]
             if isinstance(regex, str):
                 founds = re.search(regex, tail, flags=re.IGNORECASE)
             else:

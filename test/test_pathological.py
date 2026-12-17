@@ -1,5 +1,7 @@
 """Inputs that used to make the scan loop degrade to O(n^2)."""
 
+import re
+
 import pytest
 
 from linkify_it import LinkifyIt
@@ -77,6 +79,67 @@ def test_should_not_hang_on_schema_links_joined_by_punctuation():
     # Each "http:" hit runs the http: validator to the end of the text => O(n^2).
     unit = "http://example.com/a,"
     LinkifyIt().match(unit * (256 * 1024 // len(unit)))
+
+
+def _regex_validator(pattern, use_compiled_regex):
+    return re.compile(pattern, flags=re.IGNORECASE) if use_compiled_regex else pattern
+
+
+@pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
+@pytest.mark.parametrize("method_name", ["match", "test"])
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_repeated_custom_schema_prefixes(
+    method_name, use_compiled_regex
+):
+    # The regex rejects each prefix immediately.
+    linkify = LinkifyIt().add(
+        "skype:", {"validate": _regex_validator(r"^[a-z0-9.]+", use_compiled_regex)}
+    )
+    text = "skype:-" * (256 * 1024)
+
+    assert not getattr(linkify, method_name)(text)
+
+
+@pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
+@pytest.mark.parametrize("method_name", ["match", "test"])
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_custom_schema_tail_scans(method_name, use_compiled_regex):
+    # The regex scans the remaining text before rejecting each prefix.
+    linkify = LinkifyIt().add(
+        "git:", {"validate": _regex_validator(r"^\S+(?=\s)", use_compiled_regex)}
+    )
+    text = "git:" * (64 * 1024)
+
+    assert not getattr(linkify, method_name)(text)
+
+
+@pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
+def test_custom_schema_link_length_limit(use_compiled_regex):
+    # The limit applies to characters after the schema.
+    linkify = LinkifyIt().add(
+        "git:", {"validate": _regex_validator(r"^\S+", use_compiled_regex)}
+    )
+
+    expected_link = "git:" + "a" * MAX_LENGTH
+    assert linkify.match(expected_link)[0].raw == expected_link
+    assert linkify.match_at_start(expected_link).raw == expected_link
+
+    overlong_input = expected_link + "a"
+    assert linkify.match(overlong_input)[0].raw == expected_link
+    assert linkify.match_at_start(overlong_input).raw == expected_link
+
+
+@pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
+def test_custom_schema_pattern_starts_after_schema(use_compiled_regex):
+    # "^" matches immediately after the schema.
+    linkify = LinkifyIt().add(
+        "skype:", {"validate": _regex_validator(r"^[a-z0-9.]+", use_compiled_regex)}
+    )
+
+    matches = linkify.match("call skype:echo123 or skype:-nope")
+
+    assert [match.raw for match in matches] == ["skype:echo123"]
+    assert matches[0].index == len("call ")
 
 
 @pytest.mark.parametrize("schema", ["http:", "//"])

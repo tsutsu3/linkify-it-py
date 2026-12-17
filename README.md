@@ -95,23 +95,26 @@ print(linkify.match("Site tamanegi.onion!"))
 ### Example 3. Add twitter mentions handler
 
 ```python
+import re
+
 from linkify_it import LinkifyIt
 
 
 linkify = LinkifyIt()
 
 def validate(obj, text, pos):
-    tail = text[pos:]
-
     if not obj.re.get("twitter"):
         obj.re["twitter"] = re.compile(
-            "^([a-zA-Z0-9_]){1,15}(?!_)(?=$|" + obj.re["src_ZPCc"] + ")"
+            "([a-zA-Z0-9_]){1,15}(?!_)(?=$|" + obj.re["src_ZPCc"] + ")"
         )
-    if obj.re["twitter"].search(tail):
-        if pos > 2 and tail[pos - 2] == "@":
-            return False
-        return len(obj.re["twitter"].search(tail).group())
-    return 0
+    # Match at `pos` instead of copying `text[pos:]` for every "@".
+    found = obj.re["twitter"].match(text, pos)
+    if not found:
+        return 0
+    # "@@mention" is invalid
+    if pos >= 2 and text[pos - 2] == "@":
+        return 0
+    return len(found.group())
 
 def normalize(obj, match):
     match.url = "https://twitter.com/" + re.sub(r"^@", "", match.url)
