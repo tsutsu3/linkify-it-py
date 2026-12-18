@@ -29,8 +29,12 @@ SRC_IP4 = (
 # DoS. No standard limit, just take something reasonable.
 SRC_AUTH = "(?:(?:(?!" + SRC_ZCC + "|[@/\\[\\]()]).){1,50}@)?"
 
+# `[0-9]` rather than `\d`: Python's `\d` matches any Unicode digit, while
+# linkify-it's (JavaScript) `\d` is ASCII only. Same for the other digit
+# patterns below.
 SRC_PORT = (
-    "(?::(?:6(?:[0-4]\\d{3}|5(?:[0-4]\\d{2}|5(?:[0-2]\\d|3[0-5])))|[1-5]?\\d{1,4}))?"
+    "(?::(?:6(?:[0-4][0-9]{3}|5(?:[0-4][0-9]{2}|5(?:[0-2][0-9]|3[0-5])))"
+    + "|[1-5]?[0-9]{1,4}))?"
 )
 
 # Allow anything in markdown spec, forbid quote (") at the first position
@@ -93,7 +97,7 @@ TPL_HOST_NO_IP_FUZZY = "(?:(?:(?:" + SRC_DOMAIN + ")\\.){1,10}(?:%TLDS%))"
 
 # Rude test fuzzy links by host, for quick deny
 TPL_HOST_FUZZY_TEST = (
-    "localhost|www\\.|\\.\\d{1,3}\\.|(?:\\.(?:%TLDS%)(?:" + SRC_ZPCC + "|>|$))"
+    "localhost|www\\.|\\.[0-9]{1,3}\\.|(?:\\.(?:%TLDS%)(?:" + SRC_ZPCC + "|>|$))"
 )
 
 
@@ -106,7 +110,7 @@ def _re_host_terminator(opts):
         + ")"
         + "(?!"
         + ("-(?!--)|" if opts.get("---") else "-|")
-        + "_|:\\d|\\.-|\\.(?!$|"
+        + "_|:[0-9]|\\.-|\\.(?!$|"
         + SRC_ZPCC
         + "))"
     )

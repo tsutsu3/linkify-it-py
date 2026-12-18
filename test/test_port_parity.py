@@ -49,3 +49,10 @@ def test_divergence_links(number, line, expected):
     linkifyit.normalize = dummy
 
     assert linkifyit.match(line)[0].url == expected
+
+
+def test_port_pretest_ignores_non_ascii_digits():
+    # The fuzzy IP quick test `\.\d{1,3}\.` must not fire on Unicode digits.
+    linkifyit = LinkifyIt(options={"fuzzy_ip": True})
+
+    assert linkifyit.pretest("a.٨.b") is False

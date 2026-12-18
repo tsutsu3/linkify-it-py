@@ -42,3 +42,16 @@ b.com
 
 a።b.com
 b.com
+
+%
+% Non-ASCII digits after a host. Python's `\d` matches any Unicode digit, while
+% linkify-it's `\d` is ASCII only, so the port must not take Arabic-Indic digits.
+%
+http://example.com:٨٠
+http://example.com
+
+example.com:٨٠
+example.com
+
+1.2.3.4:٨٠
+1.2.3.4
