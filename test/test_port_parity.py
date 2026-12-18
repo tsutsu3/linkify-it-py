@@ -1,7 +1,12 @@
-"""Links that linkify-it recognizes but this port did not, due to port bugs.
+"""Port-only fixtures, kept apart from test_linkify.py so that upstream's own
+fixtures stay byte identical with linkify-it and remain diffable on the next
+port.
 
-Kept apart from test_linkify.py so that upstream's own fixtures stay byte
-identical with linkify-it and remain diffable on the next port.
+- port_links.txt: regression tests for port bugs, where this port gave other
+  results than linkify-it. The expected results are linkify-it's.
+- divergence_links.txt: deliberate differences from linkify-it.
+
+test_upstream_parity.py runs the same fixtures through linkify-it itself.
 """
 
 from pathlib import Path
@@ -31,4 +36,16 @@ def test_port_links(number, line, expected):
     assert linkifyit.pretest(line) is True
     assert linkifyit.test("\n" + line + "\n") is True
     assert linkifyit.test(line) is True
+    assert linkifyit.match(line)[0].url == expected
+
+
+@pytest.mark.parametrize(
+    "number,line,expected",
+    read_fixture_file(FIXTURE_PATH.joinpath("divergence_links.txt")),
+)
+def test_divergence_links(number, line, expected):
+    linkifyit = LinkifyIt(options={"fuzzy_ip": True})
+
+    linkifyit.normalize = dummy
+
     assert linkifyit.match(line)[0].url == expected

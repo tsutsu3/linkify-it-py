@@ -42,20 +42,3 @@ b.com
 
 a።b.com
 b.com
-
-
-% ===========================================================================
-% Deliberate divergence from linkify-it
-% ===========================================================================
-%
-% Astral punctuation terminating a host. linkify-it returns the whole
-% "a𐩐b.com": there U+10A50 is two UTF-16 code units and only the first is
-% recognized as punctuation, so the second slips through as a letter. Python
-% has no such split, so we terminate the host exactly like the BMP controls
-% above. Expect these to show up as differences when diffing against upstream.
-%
-a𐩐b.com
-b.com
-
-a𑁍b.com
-b.com

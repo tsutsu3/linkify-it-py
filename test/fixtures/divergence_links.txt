@@ -1,0 +1,26 @@
+%
+% Deliberate divergence from linkify-it 5.0.4. Each case gives the result this
+% port expects; test_upstream_parity.py checks that linkify-it gives a
+% different one. Keep in step with "Differences from linkify-it" in README.md.
+%
+
+%
+% Astral punctuation terminating a host. linkify-it returns the whole
+% "a𐩐b.com": there U+10A50 is two UTF-16 code units and only the first is
+% recognized as punctuation, so the second slips through as a letter. Python
+% has no such split, so we terminate the host exactly like the BMP controls
+% in port_links.txt.
+%
+a𐩐b.com
+b.com
+
+a𑁍b.com
+b.com
+
+%
+% Unicode 16.0 punctuation. The character classes are generated from newer
+% Unicode data than linkify-it 5.0.4 uses (15.1), so U+1B4E, added in 16.0,
+% terminates a host here but not upstream.
+%
+a᭎b.com
+b.com
