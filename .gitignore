@@ -135,3 +135,6 @@ dmypy.json
 .benchmarks/
 
 uv.lock
+
+# linkify-it installed for test/test_upstream_parity.py
+test/upstream/node_modules/
