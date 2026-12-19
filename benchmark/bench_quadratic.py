@@ -12,6 +12,7 @@ Usage::
     python benchmark/bench_quadratic.py --suite render
     python benchmark/bench_quadratic.py --suite path --max-kb 48
     python benchmark/bench_quadratic.py --suite schema_path --max-kb 64
+    python benchmark/bench_quadratic.py --suite fuzzy_host --max-kb 16
     python benchmark/bench_quadratic.py --suite punycode --max-labels 22
     python benchmark/bench_quadratic.py --suite custom_schema --max-kb 64
 """
@@ -62,6 +63,14 @@ SCHEMA_PATH_PAIR_UNIT = "http://example.com/("
 # validator, whose path scan reaches the end of the text before the hit is
 # rejected for following a ":".
 SCHEMA_PATH_UNIT = "http://example.com/a"
+
+# Fuzzy host scans (GHSA-whwg-fj98-2r65).
+FUZZY_HOST_UNIT = "a$a."
+
+FUZZY_HOST_LONG_LABEL_UNIT = "a$" * 30 + "a."
+
+# Include a valid link in the markdown-it-py benchmark.
+FUZZY_HOST_SUFFIX = " x.com"
 
 # Inputs for the Punycode host regression (upstream GHSA-x9jh-v8j6-qjhm).
 PUNYCODE_LABEL = "xn--aa."
@@ -152,10 +161,14 @@ def run_scaling(
     max_kb: int,
     reported: dict[int, float] | None = None,
     start_kb: int = 4,
+    suffix: str = "",
 ) -> None:
-    """Time ``fn`` over doubling payload sizes and print a scaling table."""
+    """Time ``fn`` over doubling payload sizes and print a scaling table.
+
+    ``suffix`` is appended once, after the repeated ``unit``.
+    """
     print(f"=== {title} ===")
-    print(f'payload: "{unit}" repeated')
+    print(f'payload: "{unit}" repeated' + (f', then "{suffix}"' if suffix else ""))
     print()
 
     header = f"{'size':>7} {'n (bytes)':>11} {'time':>12} {'t/n^2':>14} {'ratio':>8}"
@@ -168,7 +181,7 @@ def run_scaling(
     previous: float | None = None
     ratios: list[float] = []
     for kb in doubling_sizes(max_kb, start_kb):
-        text = repeat_to(unit, kb)
+        text = repeat_to(unit, kb) + suffix
         elapsed = measure(fn, text)
         n = len(text)
 
@@ -284,6 +297,35 @@ def suite_schema_path(max_kb: int) -> None:
         SCHEMA_PATH_UNIT,
         linkify.match,
         max_kb,
+    )
+
+
+def suite_fuzzy_host(max_kb: int) -> None:
+    linkify = LinkifyIt()
+    run_scaling(
+        "symbol-separated fuzzy hosts, LinkifyIt.match()",
+        FUZZY_HOST_UNIT,
+        linkify.match,
+        max_kb,
+        suffix=FUZZY_HOST_SUFFIX,
+    )
+    run_scaling(
+        "symbol-separated fuzzy hosts with long labels, LinkifyIt.match()",
+        FUZZY_HOST_LONG_LABEL_UNIT,
+        linkify.match,
+        max_kb,
+        suffix=FUZZY_HOST_SUFFIX,
+    )
+
+    if not require_markdown_it():
+        return
+
+    run_scaling(
+        "symbol-separated fuzzy hosts, MarkdownIt('gfm-like').render()",
+        FUZZY_HOST_UNIT,
+        MarkdownIt("gfm-like").render,
+        max_kb,
+        suffix=FUZZY_HOST_SUFFIX,
     )
 
 
@@ -407,6 +449,7 @@ SUITES: dict[str, Callable[[int], None]] = {
     "mailto": suite_mailto,
     "path": suite_path,
     "schema_path": suite_schema_path,
+    "fuzzy_host": suite_fuzzy_host,
     "custom_schema": suite_custom_schema,
     "render": suite_render,
     "controls": suite_controls,

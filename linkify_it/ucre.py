@@ -79,11 +79,14 @@ SRC_HOST = (
     + ")"
 )
 
+# "$", "+", "=", "^", "|" and "`" can both precede a fuzzy link and appear inside
+# a label, so each one in "a$a.a$a." starts a new host scan. The label count is
+# capped to avoid O(n^2) rescans. The limit value is taken from linkify-it v6.
 TPL_HOST_FUZZY = (
-    "(?:" + SRC_IP4 + "|" + "(?:(?:(?:" + SRC_DOMAIN + ")\\.)+(?:%TLDS%))" + ")"
+    "(?:" + SRC_IP4 + "|" + "(?:(?:(?:" + SRC_DOMAIN + ")\\.){1,10}(?:%TLDS%))" + ")"
 )
 
-TPL_HOST_NO_IP_FUZZY = "(?:(?:(?:" + SRC_DOMAIN + ")\\.)+(?:%TLDS%))"
+TPL_HOST_NO_IP_FUZZY = "(?:(?:(?:" + SRC_DOMAIN + ")\\.){1,10}(?:%TLDS%))"
 
 
 # =============================================================================

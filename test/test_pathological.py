@@ -133,6 +133,64 @@ def test_rejects_punycode_labels_with_trailing_hyphens(text):
     assert LinkifyIt().match(text) is None
 
 
+@pytest.mark.parametrize("symbol", "$+=^|`")
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_symbol_separated_fuzzy_hosts(symbol):
+    unit = f"a{symbol}a."
+    text = unit * (64 * 1024 // len(unit)) + " x.com"
+
+    matches = LinkifyIt().match(text)
+
+    assert matches is not None
+    assert [match.raw for match in matches] == ["x.com"]
+
+
+@pytest.mark.parametrize("fuzzy_ip", [False, True])
+@pytest.mark.parametrize("method_name", ["match", "test"])
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_fuzzy_host_scans_in_public_methods(method_name, fuzzy_ip):
+    # Check that both APIs still detect the final link.
+    unit = "a$a."
+    text = unit * (64 * 1024 // len(unit)) + " x.com"
+
+    assert getattr(LinkifyIt(options={"fuzzy_ip": fuzzy_ip}), method_name)(text)
+
+
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_symbol_separated_fuzzy_hosts_with_long_labels():
+    unit = "a$" * 30 + "a."
+    text = unit * (16 * 1024 // len(unit)) + " x.com"
+
+    matches = LinkifyIt().match(text)
+
+    assert matches is not None
+    assert [match.raw for match in matches] == ["x.com"]
+
+
+@pytest.mark.parametrize("fuzzy_ip", [False, True])
+@pytest.mark.parametrize("prefix", ["", "user@"], ids=["fuzzy-link", "fuzzy-email"])
+def test_fuzzy_host_label_limit(prefix, fuzzy_ip):
+    # The ten-label limit excludes the TLD.
+    linkify = LinkifyIt(options={"fuzzy_ip": fuzzy_ip})
+
+    accepted = prefix + "a." * 10 + "com"
+    matches = linkify.match(accepted)
+    assert matches is not None
+    assert [match.raw for match in matches] == [accepted]
+
+    assert linkify.match(prefix + "a." * 11 + "com") is None
+
+
+@pytest.mark.parametrize("prefix", ["http://", "//", "mailto:user@"])
+def test_fuzzy_host_label_limit_does_not_apply_to_schema_links(prefix):
+    text = prefix + "a." * 11 + "com"
+
+    matches = LinkifyIt().match(text)
+
+    assert matches is not None
+    assert [match.raw for match in matches] == [text]
+
+
 @pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
 @pytest.mark.parametrize("method_name", ["match", "test"])
 @pytest.mark.timeout(TIMEOUT_SECONDS)
