@@ -43,19 +43,43 @@ b.com
 a።b.com
 b.com
 
-
-% ===========================================================================
-% Deliberate divergence from linkify-it
-% ===========================================================================
 %
-% Astral punctuation terminating a host. linkify-it returns the whole
-% "a𐩐b.com": there U+10A50 is two UTF-16 code units and only the first is
-% recognized as punctuation, so the second slips through as a letter. Python
-% has no such split, so we terminate the host exactly like the BMP controls
-% above. Expect these to show up as differences when diffing against upstream.
+% Non-ASCII digits after a host. Python's `\d` matches any Unicode digit, while
+% linkify-it's `\d` is ASCII only, so the port must not take Arabic-Indic digits.
 %
-a𐩐b.com
-b.com
+http://example.com:٨٠
+http://example.com
 
-a𑁍b.com
-b.com
+example.com:٨٠
+example.com
+
+1.2.3.4:٨٠
+1.2.3.4
+
+%
+% Non-ASCII letters that Python's case-insensitive matching folds to ASCII:
+% U+0130 "İ" and U+0131 "ı" to "i", U+017F "ſ" to "s", U+212A "K" to "k".
+% linkify-it (no `u` flag) does not, so `[a-zA-Z0-9%/&]` after ".." in a path
+% must not take them and the link ends before the dots.
+%
+http://a.com/x..ſy
+http://a.com/x
+
+http://a.com/x..Ky
+http://a.com/x
+
+http://a.com/x..İy
+http://a.com/x
+
+%
+% Upper-case ASCII still matches case-insensitively, and so does Cyrillic.
+%
+EXAMPLE.COM
+
+EXAMPLE.IO
+
+FOO@EXAMPLE.COM
+
+a.XN--P1AI
+
+пример.РФ

@@ -1,0 +1,28 @@
+%
+% Regression tests for port bugs: text that linkify-it does not link but this
+% port did. The expected results are linkify-it's.
+%
+
+%
+% Non-ASCII letters that Python's case-insensitive matching folds to ASCII:
+% U+0130 "İ" and U+0131 "ı" to "i", U+017F "ſ" to "s", U+212A "K" to "k".
+% linkify-it (no `u` flag) does not, so they must not complete an ASCII TLD,
+% an `xn--` TLD or an email name.
+%
+example.ıo
+
+example.İo
+
+example.iſ
+
+example.Ke
+
+example.coK
+
+a.xn--ſ
+
+ſ@example.com
+
+K@example.com
+
+mailto:ſ@example.com

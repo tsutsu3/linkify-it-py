@@ -320,3 +320,13 @@ def test_api_should_not_match_incomplete_links():
 
     assert not linkifyit.match_at_start("http://")
     assert not linkifyit.match_at_start("https://")
+
+
+def test_api_tlds_does_not_change_the_given_list():
+    my_tlds = ["myroot"]
+    linkifyit = LinkifyIt()
+
+    linkifyit.tlds(my_tlds)
+    linkifyit.tlds("foo", True)
+
+    assert my_tlds == ["myroot"]

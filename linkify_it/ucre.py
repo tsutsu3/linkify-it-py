@@ -29,17 +29,22 @@ SRC_IP4 = (
 # DoS. No standard limit, just take something reasonable.
 SRC_AUTH = "(?:(?:(?!" + SRC_ZCC + "|[@/\\[\\]()]).){1,50}@)?"
 
+# `[0-9]` rather than `\d`: Python's `\d` matches any Unicode digit, while
+# linkify-it's (JavaScript) `\d` is ASCII only. Same for the other digit
+# patterns below.
 SRC_PORT = (
-    "(?::(?:6(?:[0-4]\\d{3}|5(?:[0-4]\\d{2}|5(?:[0-2]\\d|3[0-5])))|[1-5]?\\d{1,4}))?"
+    "(?::(?:6(?:[0-4][0-9]{3}|5(?:[0-4][0-9]{2}|5(?:[0-2][0-9]|3[0-5])))"
+    + "|[1-5]?[0-9]{1,4}))?"
 )
 
 # Allow anything in markdown spec, forbid quote (") at the first position
 # because emails enclosed in quotes are far more common
 # Max name length capped to 64 chars (RFC 5321). This also prevents O(n^2)
 # rescans to the end on inputs like `mailto:mailto:...`
-SRC_EMAIL_NAME = '[\\-;:&=\\+\\$,\\.a-zA-Z0-9_][\\-;:&=\\+\\$,\\"\\.a-zA-Z0-9_]{0,63}'
+# `(?a:...)`: ignore case within ASCII only, like linkify-it (also below).
+SRC_EMAIL_NAME = '(?a:[\\-;:&=\\+\\$,\\.a-zA-Z0-9_][\\-;:&=\\+\\$,\\"\\.a-zA-Z0-9_]{0,63})'  # noqa: E501
 
-SRC_XN = "xn--[a-z0-9\\-]{1,59}"
+SRC_XN = "(?a:xn--[a-z0-9\\-]{1,59})"
 
 # More to read about domain names
 # http:#serverfault.com/questions/638260/
@@ -93,7 +98,7 @@ TPL_HOST_NO_IP_FUZZY = "(?:(?:(?:" + SRC_DOMAIN + ")\\.){1,10}(?:%TLDS%))"
 
 # Rude test fuzzy links by host, for quick deny
 TPL_HOST_FUZZY_TEST = (
-    "localhost|www\\.|\\.\\d{1,3}\\.|(?:\\.(?:%TLDS%)(?:" + SRC_ZPCC + "|>|$))"
+    "localhost|www\\.|\\.[0-9]{1,3}\\.|(?:\\.(?:%TLDS%)(?:" + SRC_ZPCC + "|>|$))"
 )
 
 
@@ -106,7 +111,7 @@ def _re_host_terminator(opts):
         + ")"
         + "(?!"
         + ("-(?!--)|" if opts.get("---") else "-|")
-        + "_|:\\d|\\.-|\\.(?!$|"
+        + "_|:[0-9]|\\.-|\\.(?!$|"
         + SRC_ZPCC
         + "))"
     )
@@ -144,7 +149,7 @@ def _re_src_path(opts):
         + "\\'(?="
         + SRC_PSEUDO_LETTER
         + "|[-])|"
-        + "\\.{2,}[a-zA-Z0-9%/&]|"
+        + "\\.{2,}(?a:[a-zA-Z0-9%/&])|"
         # google has many dots in "google search" links (#66, #81).
         # github has ... in commit range links,
         # ReSTRICT to
@@ -236,7 +241,7 @@ def build_re(opts):
         "tpl_host_fuzzy_strict": TPL_HOST_FUZZY_STRICT,
         "src_host_port_strict": SRC_HOST_PORT_STRICT,
         "tpl_host_port_fuzzy_strict": TPL_HOST_PORT_FUZZY_STRICT,
-        "tpl_host_port_no_ip_fuzzy_strict": TPL_HOST_PORT_FUZZY_STRICT,
+        "tpl_host_port_no_ip_fuzzy_strict": TPL_HOST_PORT_NO_IP_FUZZY_STRICT,
         # Main rules
         "tpl_host_fuzzy_test": TPL_HOST_FUZZY_TEST,
         "tpl_email_fuzzy": TPL_EMAIL_FUZZY,
