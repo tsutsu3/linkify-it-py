@@ -3,3 +3,21 @@
 % port expects; test_upstream_parity.py checks that linkify-it gives a
 % different one. Keep in step with "Differences from linkify-it" in README.md.
 %
+
+%
+% Limits count code points, not UTF-16 code units. An astral character counts
+% once here and twice in linkify-it, so linkify-it stops earlier.
+%
+
+%
+% The 51 emoji take 102 code units and exceed the 100-unit limit in linkify-it.
+% It stops before the opening quote. port_links.txt has the case with 50 emoji.
+%
+http://a.com/"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"x
+
+%
+% linkify-it searches for a fuzzy host in the 64 code units before its TLD.
+% These 33 characters take 66 code units, so the window starts inside the
+% host and linkify-it misses it. port_links.txt has the case with 32 characters.
+%
+𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷.com

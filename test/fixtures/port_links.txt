@@ -30,6 +30,32 @@ a።b.com
 b.com
 
 %
+% Astral and Unicode 16.0 punctuation terminates a host as well. linkify-it
+% 5.0.4 kept the whole "a𐩐b.com", where U+10A50 is two UTF-16 code units and
+% only the first was recognized, and did not know U+1B4E (Unicode 16.0).
+%
+a𐩐b.com
+b.com
+
+a𑁍b.com
+b.com
+
+a᭎b.com
+b.com
+
+%
+% These are the longest cases that linkify-it matches in full. Each astral
+% character takes two UTF-16 code units. divergence_links.txt has longer cases.
+% The 50 emoji fill the 100-code-unit limit for a quoted path part.
+%
+http://a.com/"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"x
+
+%
+% The 32 characters fill the 64-code-unit window for a fuzzy host.
+%
+𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷.com
+
+%
 % Non-ASCII digits after a host. Python's `\d` matches any Unicode digit, while
 % linkify-it's `\d` is ASCII only, so the port must not take Arabic-Indic digits.
 %
