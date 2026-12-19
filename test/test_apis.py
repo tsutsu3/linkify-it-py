@@ -151,18 +151,18 @@ def test_api_twitter_rule():
 def test_api_set_option_fuzzy_link():
     linkifyit = LinkifyIt()
 
-    assert linkifyit.test("google.com.") is False
+    assert not linkifyit.test("google.com.")
 
     linkifyit.set({"fuzzy_link": True})
 
-    assert linkifyit.test("google.com.") is True
+    assert linkifyit.test("google.com.")
     assert linkifyit.match("google.com.")[0].text == "google.com"
 
 
 def test_api_should_not_recognize_a_truncated_fuzzy_domain():
     linkifyit = LinkifyIt({"fuzzy_link": True})
 
-    assert linkifyit.test("a" * 80 + ".example.com") is False
+    assert not linkifyit.test("a" * 80 + ".example.com")
 
 
 def test_api_should_preserve_surrogate_pairs_at_the_fuzzy_window_boundary():
@@ -192,24 +192,24 @@ def test_api_should_not_scan_fuzzy_paths_inside_earlier_links():
 def test_api_set_option_fuzzy_email():
     linkifyit = LinkifyIt({"fuzzy_email": False})
 
-    assert linkifyit.test("foo@bar.com.") is False
+    assert not linkifyit.test("foo@bar.com.")
 
     linkifyit.set({"fuzzy_email": True})
 
-    assert linkifyit.test("foo@bar.com.") is True
+    assert linkifyit.test("foo@bar.com.")
     assert linkifyit.match("foo@bar.com.")[0].text == "foo@bar.com"
 
 
 def test_api_set_option_fuzzy_ip():
     linkifyit = LinkifyIt({"fuzzy_link": True})
 
-    assert linkifyit.test("1.1.1.1.") is False
+    assert not linkifyit.test("1.1.1.1.")
 
     linkifyit.set({"fuzzy_ip": True})
 
-    assert linkifyit.test("1.1.1.1.") is True
+    assert linkifyit.test("1.1.1.1.")
     assert linkifyit.match("1.1.1.1.")[0].text == "1.1.1.1"
-    assert linkifyit.test("1.2.3.400") is False
+    assert not linkifyit.test("1.2.3.400")
 
 
 def test_api_should_not_hang_in_fuzzy_mode_with_sequences_of_astrals():
@@ -316,7 +316,7 @@ def test_api_add_rule_with_escape_re_string(escape_str):
     linkifyit = LinkifyIt()
 
     linkifyit.add(f"foo{escape_str}bar:", {"validate": validate})
-    assert linkifyit.test(f"Check foo{escape_str}bar://test") is True
+    assert linkifyit.test(f"Check foo{escape_str}bar://test")
 
 
 def test_api_tlds_does_not_change_the_given_list():
