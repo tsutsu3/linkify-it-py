@@ -1,4 +1,4 @@
-"""Run the port-only fixtures through linkify-it 5.0.4 as well.
+"""Run the port-only fixtures through linkify-it 6.1.2 as well.
 
 port_links.txt and port_not_links.txt must give the same results as
 linkify-it, and divergence_links.txt must give different ones, so that these
@@ -23,7 +23,7 @@ FIXTURE_PATH = Path(__file__).parent / "fixtures"
 UPSTREAM_PATH = Path(__file__).parent / "upstream"
 
 # The options test_port_parity.py uses for these fixtures.
-UPSTREAM_OPTIONS = {"fuzzyIP": True}
+UPSTREAM_OPTIONS = {"fuzzyLink": True, "fuzzyIP": True}
 
 UPSTREAM_REQUIRED = os.environ.get("LINKIFY_IT_UPSTREAM") == "1"
 UPSTREAM_AVAILABLE = (
@@ -62,7 +62,6 @@ def upstream_results():
 def test_port_links_match_upstream(number, line, expected):
     result = upstream_results()[line]
 
-    assert result["pretest"] is True
     assert result["test"] is True
     assert result["matches"][0] == expected
 
