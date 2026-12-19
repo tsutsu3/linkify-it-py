@@ -725,7 +725,7 @@ class LinkifyIt:
         _list = list_tlds if isinstance(list_tlds, list) else [list_tlds]
 
         if not keep_old:
-            self._tlds = _list
+            self._tlds = _list.copy()
             self._tlds_replaced = True
             self._compile()
             return self
