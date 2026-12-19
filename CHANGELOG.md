@@ -1,5 +1,20 @@
 # Change Log
 
+## v2.2.3 (2026-12-19)
+
+Security release: `LinkifyIt.match()` and `LinkifyIt.test()` were quadratic on input like `a$a.a$a.a$a....`.
+
+Security:
+
+- Limit links without a schema and emails without `mailto:` to 10 labels before the TLD. **Behavior change**: `a.b.c.d.e.f.g.h.i.j.example.com` is no longer linkified ([GHSA-whwg-fj98-2r65](https://github.com/tsutsu3/linkify-it-py/security/advisories/GHSA-whwg-fj98-2r65))
+
+Fixes to match linkify-it 5.0.4:
+
+- Match only ASCII digits in ports. **Behavior change**: `٨٠` in `example.com:٨٠` is no longer part of the link ([#98](https://github.com/tsutsu3/linkify-it-py/pull/98))
+- Do not fold non-ASCII letters to ASCII in TLDs and email names. **Behavior change**: `example.ıo` and `ſ@example.com` are no longer linkified ([#98](https://github.com/tsutsu3/linkify-it-py/pull/98))
+- Fix `tlds(list)` modifying the given list on a later `tlds(..., True)` ([#98](https://github.com/tsutsu3/linkify-it-py/pull/98))
+- Update port.yml (linkify-it v5.0.4) and list the differences from linkify-it in README ([#97](https://github.com/tsutsu3/linkify-it-py/pull/97))
+
 ## v2.2.2 (2026-12-17)
 
 Security release: `LinkifyIt.match()` and `LinkifyIt.test()` could take exponential time on host names with many punycode labels, and quadratic time with custom schemas that use a regex validator.
