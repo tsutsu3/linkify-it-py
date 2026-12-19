@@ -241,7 +241,7 @@ def build_re(opts):
         "tpl_host_fuzzy_strict": TPL_HOST_FUZZY_STRICT,
         "src_host_port_strict": SRC_HOST_PORT_STRICT,
         "tpl_host_port_fuzzy_strict": TPL_HOST_PORT_FUZZY_STRICT,
-        "tpl_host_port_no_ip_fuzzy_strict": TPL_HOST_PORT_FUZZY_STRICT,
+        "tpl_host_port_no_ip_fuzzy_strict": TPL_HOST_PORT_NO_IP_FUZZY_STRICT,
         # Main rules
         "tpl_host_fuzzy_test": TPL_HOST_FUZZY_TEST,
         "tpl_email_fuzzy": TPL_EMAIL_FUZZY,
