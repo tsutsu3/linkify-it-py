@@ -55,3 +55,31 @@ example.com
 
 1.2.3.4:٨٠
 1.2.3.4
+
+%
+% Non-ASCII letters that Python's case-insensitive matching folds to ASCII:
+% U+0130 "İ" and U+0131 "ı" to "i", U+017F "ſ" to "s", U+212A "K" to "k".
+% linkify-it (no `u` flag) does not, so `[a-zA-Z0-9%/&]` after ".." in a path
+% must not take them and the link ends before the dots.
+%
+http://a.com/x..ſy
+http://a.com/x
+
+http://a.com/x..Ky
+http://a.com/x
+
+http://a.com/x..İy
+http://a.com/x
+
+%
+% Upper-case ASCII still matches case-insensitively, and so does Cyrillic.
+%
+EXAMPLE.COM
+
+EXAMPLE.IO
+
+FOO@EXAMPLE.COM
+
+a.XN--P1AI
+
+пример.РФ

@@ -2,8 +2,9 @@
 fixtures stay byte identical with linkify-it and remain diffable on the next
 port.
 
-- port_links.txt: regression tests for port bugs, where this port gave other
-  results than linkify-it. The expected results are linkify-it's.
+- port_links.txt, port_not_links.txt: regression tests for port bugs, where
+  this port gave other results than linkify-it. The expected results are
+  linkify-it's.
 - divergence_links.txt: deliberate differences from linkify-it.
 
 test_upstream_parity.py runs the same fixtures through linkify-it itself.
@@ -37,6 +38,20 @@ def test_port_links(number, line, expected):
     assert linkifyit.test("\n" + line + "\n") is True
     assert linkifyit.test(line) is True
     assert linkifyit.match(line)[0].url == expected
+
+
+@pytest.mark.parametrize(
+    "number,line,expected",
+    read_fixture_file(FIXTURE_PATH.joinpath("port_not_links.txt")),
+)
+@pytest.mark.parametrize("options", [{}, {"fuzzy_ip": True}])
+def test_port_not_links(number, line, expected, options):
+    linkifyit = LinkifyIt(options=options)
+
+    linkifyit.normalize = dummy
+
+    assert linkifyit.test(line) is False
+    assert linkifyit.match(line) is None
 
 
 @pytest.mark.parametrize(

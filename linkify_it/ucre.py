@@ -41,9 +41,10 @@ SRC_PORT = (
 # because emails enclosed in quotes are far more common
 # Max name length capped to 64 chars (RFC 5321). This also prevents O(n^2)
 # rescans to the end on inputs like `mailto:mailto:...`
-SRC_EMAIL_NAME = '[\\-;:&=\\+\\$,\\.a-zA-Z0-9_][\\-;:&=\\+\\$,\\"\\.a-zA-Z0-9_]{0,63}'
+# `(?a:...)`: ignore case within ASCII only, like linkify-it (also below).
+SRC_EMAIL_NAME = '(?a:[\\-;:&=\\+\\$,\\.a-zA-Z0-9_][\\-;:&=\\+\\$,\\"\\.a-zA-Z0-9_]{0,63})'  # noqa: E501
 
-SRC_XN = "xn--[a-z0-9\\-]{1,59}"
+SRC_XN = "(?a:xn--[a-z0-9\\-]{1,59})"
 
 # More to read about domain names
 # http:#serverfault.com/questions/638260/
@@ -148,7 +149,7 @@ def _re_src_path(opts):
         + "\\'(?="
         + SRC_PSEUDO_LETTER
         + "|[-])|"
-        + "\\.{2,}[a-zA-Z0-9%/&]|"
+        + "\\.{2,}(?a:[a-zA-Z0-9%/&])|"
         # google has many dots in "google search" links (#66, #81).
         # github has ... in commit range links,
         # ReSTRICT to
