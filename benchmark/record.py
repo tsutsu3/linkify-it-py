@@ -102,7 +102,7 @@ def record_quadratic(version: str, source: Path, output: Path) -> str:
     text = text.replace(f"{source}/", "")
 
     path = output / f"bench_quadratic-py{version}.txt"
-    path.write_text(text)
+    path.write_text(text.rstrip("\n") + "\n")
 
     return text
 
