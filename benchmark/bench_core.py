@@ -21,26 +21,14 @@ def get_ids(path):
     "filename", read_samples(SAMPLES_PATH), ids=get_ids(SAMPLES_PATH)
 )
 def test_init(benchmark, filename):
-    benchmark(LinkifyIt)
-
-
-@pytest.mark.parametrize(
-    "filename", read_samples(SAMPLES_PATH), ids=get_ids(SAMPLES_PATH)
-)
-def test_pretest(benchmark, filename):
-    linkify = LinkifyIt()
-
-    path = Path(filename)
-    text = path.read_text()
-
-    benchmark(linkify.pretest, text)
+    benchmark(LinkifyIt, {"fuzzy_link": True})
 
 
 @pytest.mark.parametrize(
     "filename", read_samples(SAMPLES_PATH), ids=get_ids(SAMPLES_PATH)
 )
 def test_test(benchmark, filename):
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
 
     path = Path(filename)
     text = path.read_text()
@@ -52,7 +40,7 @@ def test_test(benchmark, filename):
     "filename", read_samples(SAMPLES_PATH), ids=get_ids(SAMPLES_PATH)
 )
 def test_match(benchmark, filename):
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
 
     path = Path(filename)
     text = path.read_text()
