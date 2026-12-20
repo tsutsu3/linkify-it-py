@@ -178,25 +178,18 @@ print(linkify.match(sample)[0].text)
 # => https://latex.codecogs.com/svg.latex?x=\sqrt{\sqrt{\sqrt{\sqrt{\sqrt{x}}}}}
 ```
 
-## Differences from linkify-it 5.0.4
+## Differences from linkify-it 6.1.2
 
-`linkify-it-py v2` follows `linkify-it v5`, but some results differ.
+`linkify-it-py v3` follows `linkify-it v6.1.2`.
+Results are the same, except where Python strings and regular expressions differ from JavaScript ones.
 
-The length limits keep matching fast on untrusted input.
-Their values are taken from `linkify-it v6`.
+Python strings are sequences of code points, while JavaScript strings are sequences of UTF-16 code units.
+A character outside the BMP, such as an emoji, counts once in Python and twice in JavaScript.
 
-The Unicode differences come from Python strings, which are sequences of code points rather than UTF-16 code units,
-and from character classes generated from newer Unicode data.
-
-| Area | linkify-it 5.0.4 | linkify-it-py |
+| Area | linkify-it 6.1.2 | linkify-it-py |
 | --- | --- | --- |
-| Labels before the TLD in links without a schema and emails without `mailto:` | No limit | At most 10; `a.b.c.d.e.f.g.h.i.j.example.com` is not linked |
-| Length after the schema prefix (built-in schemas, custom schemas with a regex validator) | No limit | 10,000 characters; longer links are cut |
-| `()`, `[]`, `{}` pair in a URL path | No limit | At most 1,000 characters inside; a longer pair ends the link before it |
-| `"` or `'` pair in a URL path | No limit | At most 100 characters inside; a longer pair ends the link before it |
-| Punctuation outside the BMP in a hostname, e.g. `a𐩐b.com` | Not a terminator; matches `a𐩐b.com` | Ends the hostname; matches `b.com` |
-| Unicode data | 15.1.0 | 16.0.0; 13 characters added in 16.0, e.g. U+1B4E, end a hostname |
 | Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
+| Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
 
 ## API
 
