@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath("../"))
 
+from linkify_it import __version__
 
 # -- Project information -----------------------------------------------------
 
@@ -23,7 +24,7 @@ copyright = "2020, tsutsu3"
 author = "tsutsu3"
 
 # The full version, including alpha/beta/rc tags
-release = "v1.0.2"
+release = __version__
 
 
 # -- General configuration ---------------------------------------------------
