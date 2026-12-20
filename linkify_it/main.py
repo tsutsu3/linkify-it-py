@@ -13,6 +13,8 @@ from .rebuilder import REBuilder, REBuilderOptions
 # TODO: when Python 3.10 is dropped, merge into SchemaOpts with
 # `normalize: NotRequired[...]` (typing.NotRequired, Python 3.11+).
 class _SchemaOptsRequired(TypedDict):
+    # Checks text after the schema prefix. Should return matched tail length on
+    # success, or `0` on fail.
     validate: Callable[[str, int, "LinkifyIt"], int]
 
 
@@ -192,6 +194,7 @@ class LinkifyIt:
         options: Recognition options.
 
     Example::
+
         from linkify_it import LinkifyIt
         from linkify_it.tlds import TLDS
 
