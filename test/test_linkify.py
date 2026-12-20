@@ -18,11 +18,10 @@ def dummy(_):
     read_fixture_file(FIXTURE_PATH.joinpath("links.txt")),
 )
 def test_links(number, line, expected):
-    linkifyit = LinkifyIt(options={"fuzzy_ip": True})
+    linkifyit = LinkifyIt({"fuzzy_link": True, "fuzzy_ip": True, "url_auth": True})
 
     linkifyit.normalize = dummy
 
-    assert linkifyit.pretest(line) is True
     assert linkifyit.test("\n" + line + "\n") is True
     assert linkifyit.test(line) is True
     assert linkifyit.match(line)[0].url == expected

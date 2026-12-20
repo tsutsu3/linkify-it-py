@@ -30,3 +30,9 @@ repos:
       - id: flake8
         entry: pflake8
         additional_dependencies: [pyproject-flake8]
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.5.0
+    hooks:
+      - id: mypy
+        files: ^linkify_it/

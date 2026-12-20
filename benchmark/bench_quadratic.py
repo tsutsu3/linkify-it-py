@@ -92,7 +92,7 @@ PREFIX_SIZE_MULTIPLIER = 32
 # The validator scans the remaining text before rejecting each prefix.
 CUSTOM_SCHEMA_TAIL_SCAN_UNIT = "git:"
 
-# Start above MAX_LENGTH (10,000 chars). Below it the bounded scan still reaches
+# Start above max_length (10,000 chars). Below it the bounded scan still reaches
 # the end of the text, so those sizes stay quadratic even after the fix.
 TAIL_SCAN_START_KB = 16
 
@@ -245,16 +245,27 @@ def run_punycode_scaling(
 
 
 def require_markdown_it() -> bool:
-    """Return ``True`` if markdown-it-py is importable, else explain and skip."""
-    if MarkdownIt is not None:
-        return True
-    print("(skipped: markdown-it-py is not installed -- pip install markdown-it-py)")
-    print()
-    return False
+    """Return ``True`` if markdown-it-py can linkify, else explain and skip."""
+    if MarkdownIt is None:
+        print(
+            "(skipped: markdown-it-py is not installed -- pip install markdown-it-py)"
+        )
+        print()
+        return False
+
+    try:
+        MarkdownIt("gfm-like").render("example.com")
+    except AttributeError as error:
+        # markdown-it-py calls APIs that this linkify-it-py version removed.
+        print(f"(skipped: markdown-it-py does not support this linkify-it-py: {error})")
+        print()
+        return False
+
+    return True
 
 
 def suite_email(max_kb: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     run_scaling(
         "fuzzy email scan loop, LinkifyIt.match() -- CVE-2026-48801",
         EMAIL_UNIT,
@@ -264,7 +275,7 @@ def suite_email(max_kb: int) -> None:
 
 
 def suite_mailto(max_kb: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     run_scaling(
         "mailto: validator scan loop, LinkifyIt.match() -- CVE-2026-59887",
         MAILTO_UNIT,
@@ -274,7 +285,7 @@ def suite_mailto(max_kb: int) -> None:
 
 
 def suite_path(max_kb: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     run_scaling(
         "unclosed parenthesis in fuzzy-link path, LinkifyIt.match()",
         PATH_PAIR_UNIT,
@@ -285,7 +296,7 @@ def suite_path(max_kb: int) -> None:
 
 
 def suite_schema_path(max_kb: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     run_scaling(
         "unclosed parenthesis in schema-link path, LinkifyIt.match()",
         SCHEMA_PATH_PAIR_UNIT,
@@ -301,7 +312,7 @@ def suite_schema_path(max_kb: int) -> None:
 
 
 def suite_fuzzy_host(max_kb: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     run_scaling(
         "symbol-separated fuzzy hosts, LinkifyIt.match()",
         FUZZY_HOST_UNIT,
@@ -330,7 +341,7 @@ def suite_fuzzy_host(max_kb: int) -> None:
 
 
 def suite_punycode(max_labels: int) -> None:
-    linkify = LinkifyIt()
+    linkify = LinkifyIt({"fuzzy_link": True})
     for link_type, link_prefix in PUNYCODE_LINK_PREFIXES.items():
         run_punycode_scaling(
             f"LinkifyIt.match() with Punycode ({link_type})",
@@ -346,12 +357,22 @@ def suite_punycode(max_labels: int) -> None:
     )
 
 
+def regex_validator(pattern: re.Pattern[str]) -> Callable[[str, int, LinkifyIt], int]:
+    """Return a validator that matches ``pattern`` at ``pos``."""
+
+    def validate(text: str, pos: int, self: LinkifyIt) -> int:
+        found = pattern.match(text, pos)
+        return len(found.group(0)) if found else 0
+
+    return validate
+
+
 def suite_custom_schema(max_kb: int) -> None:
-    """Time custom schemas with string and compiled regex validators."""
+    """Time custom schemas with a regex validator function."""
     cases = [
         (
             "skype:",
-            r"^[a-z0-9.]+",
+            r"[a-z0-9.]+",
             CUSTOM_SCHEMA_PREFIX_UNIT,
             "repeated custom schema prefixes",
             PREFIX_SIZE_MULTIPLIER,
@@ -359,7 +380,7 @@ def suite_custom_schema(max_kb: int) -> None:
         ),
         (
             "git:",
-            r"^\S+(?=\s)",
+            r"\S+(?=\s)",
             CUSTOM_SCHEMA_TAIL_SCAN_UNIT,
             "custom schema tail scan",
             1,
@@ -367,18 +388,15 @@ def suite_custom_schema(max_kb: int) -> None:
         ),
     ]
     for schema, pattern, unit, label, size_multiplier, start_kb in cases:
-        for validator_type, validator in (
-            ("str", pattern),
-            ("re.Pattern", re.compile(pattern, flags=re.IGNORECASE)),
-        ):
-            linkify = LinkifyIt().add(schema, {"validate": validator})
-            run_scaling(
-                f"{label}, {validator_type} validator, LinkifyIt.match()",
-                unit,
-                linkify.match,
-                max_kb * size_multiplier,
-                start_kb=start_kb,
-            )
+        validator = regex_validator(re.compile(pattern, flags=re.IGNORECASE))
+        linkify = LinkifyIt({"fuzzy_link": True}).add(schema, {"validate": validator})
+        run_scaling(
+            f"{label}, LinkifyIt.match()",
+            unit,
+            linkify.match,
+            max_kb * size_multiplier,
+            start_kb=start_kb,
+        )
 
 
 def suite_render(max_kb: int) -> None:

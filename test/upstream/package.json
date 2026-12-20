@@ -2,6 +2,6 @@
   "private": true,
   "description": "linkify-it release that test_upstream_parity.py compares this port against",
   "dependencies": {
-    "linkify-it": "5.0.4"
+    "linkify-it": "6.1.2"
   }
 }

@@ -106,15 +106,15 @@ jobs:
       - name: linkify-it-py init benchmark
         run: |
           pytest benchmark/bench_core.py -k test_init -v
-      - name: linkify-it-py pretest benchmark
-        run: |
-          pytest benchmark/bench_core.py -k test_pretest -v
       - name: linkify-it-py test benchmark
         run: |
           pytest benchmark/bench_core.py -k test_test -v
       - name: linkify-it-py matchbenchmark
         run: |
           pytest benchmark/bench_core.py -k test_match -v
+      - name: linkify-it-py quadratic benchmark
+        run: |
+          python benchmark/bench_quadratic.py
 
   publish:
     name: Publish to PyPI
