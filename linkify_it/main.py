@@ -18,10 +18,17 @@ class _SchemaOptsRequired(TypedDict):
     validate: Callable[[str, int, "LinkifyIt"], int]
 
 
+def _end(pos: int, self: "LinkifyIt") -> int:
+    # Where linkify-it cuts the text in testSchemaAt. Matching up to here gives
+    # the same result as matching the slice.
+    return pos + self._opts["max_length"]
+
+
 # The functions linkify-it writes inline in `web_schema` and `defaultSchemas`.
 def _web_validate(text: str, pos: int, self: "LinkifyIt") -> int:
     # `y` in linkify-it: match at pos.
-    m = self.re.get_http_validator().match(text, pos)
+    # m = self.re.get_http_validator().match(text, pos)
+    m = self.re.get_http_validator().match(text, pos, _end(pos, self))
     return len(m.group(0)) if m else 0
 
 
@@ -30,17 +37,24 @@ def _relative_proto_validate(text: str, pos: int, self: "LinkifyIt") -> int:
     if pos >= 3 and (text[pos - 3] == ":" or text[pos - 3] == "/"):
         return 0
 
-    m = self.re.get_relative_proto_validator().match(text, pos)
+    # m = self.re.get_relative_proto_validator().match(text, pos)
+    m = self.re.get_relative_proto_validator().match(text, pos, _end(pos, self))
     return len(m.group(0)) if m else 0
 
 
 def _mailto_validate(text: str, pos: int, self: "LinkifyIt") -> int:
-    m = self.re.get_mailto_validator().match(text, pos)
+    # m = self.re.get_mailto_validator().match(text, pos)
+    m = self.re.get_mailto_validator().match(text, pos, _end(pos, self))
     return len(m.group(0)) if m else 0
 
 
 def _default_normalize(match: "Match", self: "LinkifyIt") -> None:
     self.normalize(match)
+
+
+# Validators that stop at `_end` themselves, so test_schema_at does not slice
+# the text for them.
+_BUILTIN_VALIDATORS = (_web_validate, _relative_proto_validate, _mailto_validate)
 
 
 # =============================================================================
@@ -372,11 +386,20 @@ class LinkifyIt:
         if not self._schemas.get(schema.lower()):
             return 0
 
-        return self._schemas[schema.lower()]["validate"](
-            text[0 : pos + self._opts["max_length"]],
-            pos,
-            self,
-        )
+        # return self._schemas[schema.lower()]["validate"](
+        #     text[0 : pos + self._opts["max_length"]],
+        #     pos,
+        #     self,
+        # )
+        validate = self._schemas[schema.lower()]["validate"]
+
+        # A slice is a copy in Python, so slicing for every prefix is quadratic
+        # in the text length. Built-in validators stop at the same position
+        # without a copy.
+        if validate in _BUILTIN_VALIDATORS:
+            return validate(text, pos, self)
+
+        return validate(text[0 : pos + self._opts["max_length"]], pos, self)
 
     def match(self, text: str) -> list[Match] | None:
         """Returns list of found link descriptions or ``None`` on fail. We

@@ -30,6 +30,15 @@ PORT_NOT_LINKS_NEWLINE = ["a\n@example.com", "foo bar\n@example.com"]
 PORT_LINKS_MAX_LENGTH = "http://a.com/" + "\U0001f600" * 4996
 DIVERGENCE_MAX_LENGTH = "http://a.com/" + "\U0001f600" * 4997
 
+# linkify-it gives the validator text[:pos + max_length]. The built-in schemas
+# of the port match up to the same position instead, so the link stops there.
+MAX_LENGTH = 10000
+PORT_LINKS_CUT_AT_MAX_LENGTH = [
+    ("http:", "http://a.com/" + "b" * MAX_LENGTH),
+    ("ftp:", "ftp://a.com/" + "b" * MAX_LENGTH),
+    ("//", "//a.com/" + "b" * MAX_LENGTH),
+]
+
 
 def dummy(_):
     pass
@@ -71,6 +80,15 @@ def test_port_links_max_length():
     linkifyit.normalize = dummy
 
     assert linkifyit.match(PORT_LINKS_MAX_LENGTH)[0].url == PORT_LINKS_MAX_LENGTH
+
+
+@pytest.mark.parametrize("schema,line", PORT_LINKS_CUT_AT_MAX_LENGTH)
+def test_port_links_cut_at_max_length(schema, line):
+    linkifyit = LinkifyIt({"fuzzy_link": True, "fuzzy_ip": True})
+
+    linkifyit.normalize = dummy
+
+    assert linkifyit.match(line)[0].url == line[: len(schema) + MAX_LENGTH]
 
 
 @pytest.mark.parametrize("line", PORT_NOT_LINKS_NEWLINE)

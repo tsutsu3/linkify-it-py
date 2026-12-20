@@ -35,11 +35,6 @@ def test_should_not_hang_on_repeated_mailto_schema_prefixes():
     LinkifyIt().match("mailto:" * 100000)
 
 
-@pytest.mark.xfail(
-    reason="test_schema_at copies text[:pos + max_length] for every prefix, "
-    "as linkify-it slices it. Near the timeout on Python 3.10.",
-    strict=False,
-)
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_should_not_hang_on_hosts_with_many_xn_labels():
     # ~2.5 MiB input. Overlapping alternatives for punycode labels caused
@@ -310,3 +305,15 @@ def test_host_label_limit(prefix, max_labels, fuzzy_ip):
     assert [match.raw for match in matches] == [accepted]
 
     assert linkify.match(prefix + "a." * (max_labels + 1) + "com") is None
+
+
+# test_schema_at slices the text for every built-in schema prefix in linkify-it.
+# A slice is a copy in Python, so built-in validators stop at the same position
+# instead.
+@pytest.mark.parametrize("unit", ["http: ", "ftp:// ", "// ", "mailto: "])
+@pytest.mark.timeout(TIMEOUT_SECONDS)
+def test_should_not_hang_on_repeated_builtin_schema_prefixes(unit):
+    # ~1 MiB input
+    text = unit * (1024 * 1024 // len(unit))
+
+    assert LinkifyIt().match(text) is None
