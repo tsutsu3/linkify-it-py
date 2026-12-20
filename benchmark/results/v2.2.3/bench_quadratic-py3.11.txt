@@ -1,0 +1,199 @@
+python        : 3.11.16 (x86_64)
+linkify-it-py : 2.2.3
+              : linkify_it/__init__.py
+markdown-it-py: 4.4.0
+
+=== fuzzy email scan loop, LinkifyIt.match() -- CVE-2026-48801 ===
+payload: "a@b.com " repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4096      0.003 s       0.179e-9       --
+   8 KB        8192      0.007 s       0.103e-9    2.31x
+  16 KB       16384      0.013 s       0.049e-9    1.92x
+  32 KB       32768      0.027 s       0.025e-9    2.00x
+-> linear: 2.08x per doubling (linear is ~2x)
+
+=== mailto: validator scan loop, LinkifyIt.match() -- CVE-2026-59887 ===
+payload: "mailto:" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4095      0.001 s       0.084e-9       --
+   8 KB        8190      0.003 s       0.043e-9    2.03x
+  16 KB       16380      0.005 s       0.020e-9    1.89x
+  32 KB       32767      0.011 s       0.010e-9    1.97x
+-> linear: 1.96x per doubling (linear is ~2x)
+
+=== unclosed parenthesis in fuzzy-link path, LinkifyIt.match() ===
+payload: "(example.com/" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   6 KB        6136      0.016 s       0.429e-9       --
+  12 KB       12285      0.033 s       0.216e-9    2.02x
+  24 KB       24570      0.077 s       0.128e-9    2.38x
+-> linear: 2.20x per doubling (linear is ~2x)
+
+=== unclosed parenthesis in schema-link path, LinkifyIt.match() ===
+payload: "http://example.com/(" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4080      0.007 s       0.412e-9       --
+   8 KB        8180      0.014 s       0.215e-9    2.09x
+  16 KB       16380      0.028 s       0.103e-9    1.92x
+  32 KB       32760      0.058 s       0.054e-9    2.11x
+-> linear: 2.04x per doubling (linear is ~2x)
+
+=== "//" validator on unseparated schema links, LinkifyIt.match() ===
+payload: "http://example.com/a" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4080      0.002 s       0.111e-9       --
+   8 KB        8180      0.003 s       0.048e-9    1.74x
+  16 KB       16380      0.007 s       0.026e-9    2.20x
+  32 KB       32760      0.013 s       0.012e-9    1.85x
+-> linear: 1.93x per doubling (linear is ~2x)
+
+=== symbol-separated fuzzy hosts, LinkifyIt.match() ===
+payload: "a$a." repeated, then " x.com"
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4102      0.016 s       0.928e-9       --
+   8 KB        8198      0.035 s       0.526e-9    2.27x
+  16 KB       16390      0.062 s       0.232e-9    1.76x
+  32 KB       32774      0.135 s       0.125e-9    2.16x
+-> linear: 2.06x per doubling (linear is ~2x)
+
+=== symbol-separated fuzzy hosts with long labels, LinkifyIt.match() ===
+payload: "a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a$a." repeated, then " x.com"
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4098      0.436 s      25.984e-9       --
+   8 KB        8190      0.920 s      13.709e-9    2.11x
+  16 KB       16374      1.804 s       6.728e-9    1.96x
+  32 KB       32742      3.694 s       3.446e-9    2.05x
+-> linear: 2.04x per doubling (linear is ~2x)
+
+=== symbol-separated fuzzy hosts, MarkdownIt('gfm-like').render() ===
+payload: "a$a." repeated, then " x.com"
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4102      0.037 s       2.202e-9       --
+   8 KB        8198      0.070 s       1.042e-9    1.89x
+  16 KB       16390      0.163 s       0.607e-9    2.33x
+  32 KB       32774      0.296 s       0.276e-9    1.82x
+-> linear: 2.01x per doubling (linear is ~2x)
+
+=== repeated custom schema prefixes, str validator, LinkifyIt.match() ===
+payload: "skype:-" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+ 128 KB      131068      0.052 s       0.003e-9       --
+ 256 KB      262143      0.104 s       0.002e-9    2.00x
+ 512 KB      524286      0.176 s       0.001e-9    1.69x
+1024 KB     1048572      0.361 s       0.000e-9    2.05x
+-> linear: 1.91x per doubling (linear is ~2x)
+
+=== repeated custom schema prefixes, re.Pattern validator, LinkifyIt.match() ===
+payload: "skype:-" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+ 128 KB      131068      0.045 s       0.003e-9       --
+ 256 KB      262143      0.090 s       0.001e-9    2.00x
+ 512 KB      524286      0.192 s       0.001e-9    2.13x
+1024 KB     1048572      0.386 s       0.000e-9    2.01x
+-> linear: 2.05x per doubling (linear is ~2x)
+
+=== custom schema tail scan, str validator, LinkifyIt.match() ===
+payload: "git:" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+  16 KB       16384      0.141 s       0.525e-9       --
+  32 KB       32768      0.363 s       0.338e-9    2.58x
+-> inconclusive: 2.58x per doubling
+
+=== custom schema tail scan, re.Pattern validator, LinkifyIt.match() ===
+payload: "git:" repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+  16 KB       16384      0.145 s       0.541e-9       --
+  32 KB       32768      0.348 s       0.324e-9    2.39x
+-> linear: 2.39x per doubling (linear is ~2x)
+
+=== MarkdownIt('gfm-like').render(), linkify on -- advisory configuration ===
+payload: "a@b.com " repeated
+
+   size   n (bytes)         time          t/n^2    ratio    reported
+   4 KB        4096      0.020 s       1.189e-9       --           -
+   8 KB        8192      0.035 s       0.524e-9    1.76x      1.07 s
+  16 KB       16384      0.070 s       0.260e-9    1.99x      3.90 s
+  32 KB       32768      0.138 s       0.129e-9    1.98x     15.50 s
+-> linear: 1.91x per doubling (linear is ~2x)
+
+=== controls ===
+
+32 KB email payload, commonmark (linkify off) :    0.0068 s   (reported 0.013 s at 32 KB)
+32 KB email payload, gfm-like, linkify=False  :    0.0079 s
+32 KB email payload, gfm-like, linkify=True   :    0.1430 s   (21x slower)
+
+=== http:// payload -- consumed by an inline rule, expected to stay linear ===
+payload: "http://example.com " repeated
+
+   size   n (bytes)         time          t/n^2    ratio
+   4 KB        4085      0.010 s       0.618e-9       --
+   8 KB        8189      0.019 s       0.281e-9    1.83x
+  16 KB       16378      0.038 s       0.140e-9    1.99x
+  32 KB       32756      0.077 s       0.072e-9    2.05x
+-> linear: 1.96x per doubling (linear is ~2x)
+
+=== LinkifyIt.match() with Punycode (fuzzy link) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12          92        0.072        --
+             14         106        0.082     1.13x
+             16         120        0.085     1.04x
+             18         134        0.089     1.05x
+             20         148        0.093     1.04x
+-> Mean time ratio is 1.06x per 2 labels
+
+=== LinkifyIt.match() with Punycode (HTTP URL) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12          99        0.112        --
+             14         113        0.131     1.17x
+             16         127        0.145     1.11x
+             18         141        0.158     1.09x
+             20         155        0.173     1.10x
+-> Mean time ratio is 1.12x per 2 labels
+
+=== LinkifyIt.match() with Punycode (protocol-relative URL) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12          95        0.087        --
+             14         109        0.104     1.19x
+             16         123        0.116     1.11x
+             18         137        0.127     1.10x
+             20         151        0.163     1.28x
+-> Mean time ratio is 1.17x per 2 labels
+
+=== LinkifyIt.match() with Punycode (mailto link) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12         101        0.127        --
+             14         115        0.153     1.20x
+             16         129        0.155     1.01x
+             18         143        0.168     1.08x
+             20         157        0.180     1.07x
+-> Mean time ratio is 1.09x per 2 labels
+
+=== LinkifyIt.match() with Punycode (fuzzy email) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12          94        0.056        --
+             14         108        0.062     1.11x
+             16         122        0.066     1.06x
+             18         136        0.070     1.06x
+             20         150        0.074     1.06x
+-> Mean time ratio is 1.07x per 2 labels
+
+=== LinkifyIt.test() with Punycode (fuzzy link) ===
+repeated labels       bytes    time (ms) vs. prev.
+             12          92        0.053        --
+             14         106        0.060     1.13x
+             16         120        0.072     1.20x
+             18         134        0.066     0.92x
+             20         148        0.070     1.05x
+-> Mean time ratio is 1.08x per 2 labels

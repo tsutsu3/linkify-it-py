@@ -15,6 +15,9 @@ import sys
 
 sys.path.insert(0, os.path.abspath("../"))
 
+from sphinx.application import Sphinx  # noqa: E402
+
+from linkify_it import __version__  # noqa: E402
 
 # -- Project information -----------------------------------------------------
 
@@ -23,7 +26,7 @@ copyright = "2020, tsutsu3"
 author = "tsutsu3"
 
 # The full version, including alpha/beta/rc tags
-release = "v1.0.2"
+release = __version__
 
 
 # -- General configuration ---------------------------------------------------
@@ -60,3 +63,15 @@ html_title = "linkify-it-py"
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
 # html_static_path = ["_static"]
+
+
+def skip_invalid_attributes(
+    app: Sphinx, what: str, name: str, obj: object, skip: bool, options: object
+) -> bool | None:
+    # autodoc cannot document a TypedDict key that is not an identifier, such
+    # as "---" in LinkifyOptions.
+    return True if not name.isidentifier() else None
+
+
+def setup(app: Sphinx) -> None:
+    app.connect("autodoc-skip-member", skip_invalid_attributes)
