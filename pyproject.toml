@@ -29,12 +29,15 @@ dynamic = ["version"]
 
 [project.optional-dependencies]
 test = ["pytest", "coverage", "pytest-cov", "pytest-timeout"]
-dev = ["pre-commit", "isort", "flake8", "black", "pyproject-flake8"]
+dev = ["pre-commit", "isort", "flake8", "black", "pyproject-flake8", "mypy"]
 benchmark = ["pytest", "pytest-benchmark"]
 doc = ["sphinx", "sphinx_book_theme", "myst-parser"]
 
 [tool.setuptools]
 packages = ["linkify_it"]
+
+[tool.setuptools.package-data]
+linkify_it = ["py.typed"]
 
 [tool.setuptools.dynamic]
 version = { attr = "linkify_it.__version__" }
@@ -50,3 +53,8 @@ line_length = 88
 [tool.flake8]
 max-line-length = 88
 extend-ignore = "E203, W503"
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["linkify_it"]

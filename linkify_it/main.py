@@ -212,7 +212,10 @@ class LinkifyIt:
     def __init__(self, options: LinkifyConstructorOptions | None = None) -> None:
         options = options or {}
         rebuilder = options.get("rebuilder")
-        linkify_options = {k: v for k, v in options.items() if k != "rebuilder"}
+        linkify_options = cast(
+            LinkifyOptions,
+            {k: v for k, v in options.items() if k != "rebuilder"},
+        )
 
         self._opts: LinkifyOptions = {**_default_options, **linkify_options}
 
@@ -220,7 +223,10 @@ class LinkifyIt:
 
         self.re: REBuilder = rebuilder or REBuilder()
         self.re.set(
-            {**self._opts, "schema_names": list(self._schemas)},
+            cast(
+                REBuilderOptions,
+                {**self._opts, "schema_names": list(self._schemas)},
+            ),
         )
 
     def add(self, schema: str, definition: SchemaOpts | None = None) -> "LinkifyIt":
@@ -244,14 +250,17 @@ class LinkifyIt:
         if not definition:
             self._schemas.pop(schema, None)
         else:
-            def_ = {
+            def_: _Schema = {
                 "normalize": _default_normalize,
                 **definition,
             }
             self._schemas[schema] = def_
 
         self.re.set(
-            {**self._opts, "schema_names": list(self._schemas)},
+            cast(
+                REBuilderOptions,
+                {**self._opts, "schema_names": list(self._schemas)},
+            ),
         )
         return self
 
@@ -263,7 +272,10 @@ class LinkifyIt:
         """
         self._opts = {**self._opts, **(options or {})}
         self.re.set(
-            {**self._opts, "schema_names": list(self._schemas)},
+            cast(
+                REBuilderOptions,
+                {**self._opts, "schema_names": list(self._schemas)},
+            ),
         )
         return self
 
@@ -640,7 +652,10 @@ class LinkifyIt:
             self._opts["tlds"] = self._opts["tlds"] + list_tlds
 
         self.re.set(
-            {**self._opts, "schema_names": list(self._schemas)},
+            cast(
+                REBuilderOptions,
+                {**self._opts, "schema_names": list(self._schemas)},
+            ),
         )
         return self
 
