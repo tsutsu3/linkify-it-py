@@ -243,8 +243,7 @@ class REBuilder:
                 rf";(?!{self.src_ZCc}|\Z)|"
                 # allow `!!!` in paths, but not at the end
                 rf"\!{{1,20}}(?!{self.src_ZCc}|[!]|\Z)|"
-                rf"\?(?!{self.src_ZCc}|[?]|\Z)|"
-                + self.get_path_extra().pattern
+                rf"\?(?!{self.src_ZCc}|[?]|\Z)|" + self.get_path_extra().pattern
                 # allowed punctuation chars in path.
                 + r"[\\/:%@#&=_~*]|"
                 # if no special rules matched, consume all chars except terminators.
@@ -332,9 +331,7 @@ class REBuilder:
                 + "|"
                 + rf"(?:(?:(?:{self.get_domain().pattern})\.){{0,10}}{self.get_domain().pattern})"  # noqa: E501
                 # _root
-                + ")"
-                + self.get_port().pattern
-                + self.get_host_terminator().pattern,
+                + ")" + self.get_port().pattern + self.get_host_terminator().pattern,
                 _FLAGS,
             )
 

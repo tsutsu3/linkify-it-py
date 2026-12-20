@@ -197,4 +197,3 @@ repeated labels       bytes    time (ms) vs. prev.
              18         134        0.066     0.92x
              20         148        0.070     1.05x
 -> Mean time ratio is 1.08x per 2 labels
-

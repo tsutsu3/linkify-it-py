@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath("../"))
 
-from linkify_it import __version__
+from linkify_it import __version__  # noqa: E402
 
 # -- Project information -----------------------------------------------------
 

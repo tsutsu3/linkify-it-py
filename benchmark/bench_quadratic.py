@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable, Iterator
 
 import linkify_it
-from linkify_it import LinkifyConstructorOptions, LinkifyIt
+from linkify_it import LinkifyIt
 
 try:
     import markdown_it
