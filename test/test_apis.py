@@ -25,7 +25,7 @@ def test_api_extend_tlds():
 
 
 def test_api_add_rule_with_default_normalizer():
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = re.search(r"^\/\/[a-z]+", text[pos:])
 
         return len(match.group(0)) if match else 0
@@ -39,12 +39,12 @@ def test_api_add_rule_with_default_normalizer():
 
 
 def test_api_add_rule_with_normalizer():
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = re.search(r"^\/\/[a-z]+", text[pos:])
 
         return len(match.group(0)) if match else 0
 
-    def normalize(m, self):
+    def normalize(m):
         m.text = re.sub(r"^my:\/\/", "", m.text).upper()
         m.url = m.url.upper()
 
@@ -127,7 +127,7 @@ def test_api_twitter_rule():
 
     twitter = re.compile(f"([a-zA-Z0-9_]){{1,15}}(?!_)(?=\\Z|{linkifyit.re.src_ZPCc})")
 
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = twitter.match(text, pos)
         if not match:
             return 0
@@ -137,7 +137,7 @@ def test_api_twitter_rule():
 
         return len(match.group(0))
 
-    def normalize(m, self):
+    def normalize(m):
         m.url = "https://twitter.com/" + re.sub(r"^@", "", m.url)
 
     linkifyit.add("@", {"validate": validate, "normalize": normalize})
@@ -310,7 +310,7 @@ def test_api_blank_test_match_at_the_start():
     [".", "?", "*", "+", "^", "$", "[", "]", "\\", "(", ")", "{", "}", "|", "-"],
 )
 def test_api_add_rule_with_escape_re_string(escape_str):
-    def validate(text, pos, self):
+    def validate(text, pos):
         return 6 if text.startswith("//test", pos) else 0
 
     linkifyit = LinkifyIt()

@@ -357,10 +357,10 @@ def suite_punycode(max_labels: int) -> None:
     )
 
 
-def regex_validator(pattern: re.Pattern[str]) -> Callable[[str, int, LinkifyIt], int]:
+def regex_validator(pattern: re.Pattern[str]) -> Callable[[str, int], int]:
     """Return a validator that matches ``pattern`` at ``pos``."""
 
-    def validate(text: str, pos: int, self: LinkifyIt) -> int:
+    def validate(text: str, pos: int) -> int:
         found = pattern.match(text, pos)
         return len(found.group(0)) if found else 0
 

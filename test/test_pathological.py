@@ -197,7 +197,7 @@ def test_should_not_hang_on_repeated_custom_schema_prefixes(method_name):
     # The validator rejects each prefix immediately.
     pattern = re.compile(r"[a-z0-9.]+", flags=re.IGNORECASE)
 
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = pattern.match(text, pos)
         return len(match.group(0)) if match else 0
 
@@ -214,7 +214,7 @@ def test_should_not_hang_on_custom_schema_tail_scans(method_name):
     # The validator scans up to max_length chars before rejecting each prefix.
     pattern = re.compile(r"\S+(?=\s)")
 
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = pattern.match(text, pos)
         return len(match.group(0)) if match else 0
 
@@ -229,7 +229,7 @@ def test_custom_schema_link_length_limit():
     # The validator sees at most max_length chars after the schema.
     pattern = re.compile(r"\S+")
 
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = pattern.match(text, pos)
         return len(match.group(0)) if match else 0
 
