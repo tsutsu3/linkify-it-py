@@ -274,8 +274,9 @@ def test_api_should_not_match_incomplete_links():
     assert not linkifyit.match_at_start("http://")
     assert not linkifyit.match_at_start("https://")
 
-
+# =============================================================================
 # Python-only tests.
+# ============================================================================+
 
 
 def test_api_should_find_a_separator_at_the_fuzzy_window_boundary():
@@ -327,3 +328,37 @@ def test_api_tlds_does_not_change_the_given_list():
     linkifyit.tlds("foo", True)
 
     assert my_tlds == ["myroot"]
+
+
+# linkify-it loops forever here. The schema search matches an empty string at the
+# start of the text. The next search then starts from the same position.
+@pytest.mark.parametrize("method_name", ["match", "test"])
+@pytest.mark.timeout(10)
+def test_api_disable_all_rules(method_name):
+    linkifyit = LinkifyIt({"fuzzy_link": True})
+    for schema in ["http:", "https:", "ftp:", "//", "mailto:"]:
+        linkifyit.add(schema, None)
+
+    assert not getattr(linkifyit, method_name)("http://a.com b.com c@d.com")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # No links
+        ("no links", []),
+        # Starts with a link
+        ("http://a.com //b.com c@d.com", ["http://a.com", "//b.com", "c@d.com"]),
+        # A link after other text
+        ("test http://a.com", ["http://a.com"]),
+    ],
+)
+@pytest.mark.timeout(10)
+def test_api_add_rule_with_empty_name(text, expected):
+    def validate(text, pos):
+        return 0
+
+    linkifyit = LinkifyIt().add("", {"validate": validate})
+
+    assert linkifyit.test(text) is bool(expected)
+    assert [match.raw for match in linkifyit.match(text) or []] == expected
