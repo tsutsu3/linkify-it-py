@@ -274,9 +274,10 @@ def test_api_should_not_match_incomplete_links():
     assert not linkifyit.match_at_start("http://")
     assert not linkifyit.match_at_start("https://")
 
+
 # =============================================================================
 # Python-only tests.
-# ============================================================================+
+# =============================================================================
 
 
 def test_api_should_find_a_separator_at_the_fuzzy_window_boundary():
@@ -362,3 +363,68 @@ def test_api_add_rule_with_empty_name(text, expected):
 
     assert linkifyit.test(text) is bool(expected)
     assert [match.raw for match in linkifyit.match(text) or []] == expected
+
+
+@pytest.mark.parametrize(
+    "names,expected",
+    [
+        (["http:", "//"], "http:|//"),
+        # Special characters are escaped
+        (["foo.bar:"], r"foo\.bar:"),
+        # Empty names are skipped
+        (["http:", "", "//"], "http:|//"),
+    ],
+)
+def test_api_rebuilder_schema_names(names, expected):
+    rebuilder = REBuilder({"schema_names": names})
+
+    assert rebuilder.get_schema_names().pattern == expected
+
+
+@pytest.mark.parametrize("names", [[], [""]])
+@pytest.mark.parametrize("text", ["", "hello", "http://a.com", "#none#"])
+def test_api_rebuilder_without_schema_names(names, text):
+    rebuilder = REBuilder({"schema_names": names})
+
+    assert rebuilder.get_schema_names().search(text) is None
+    assert rebuilder.get_schema_search().search(text) is None
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # At the start of the text
+        ("http://a.com", ("", "http:")),
+        # After a separator
+        ("see http://a.com", (" ", "http:")),
+        ("(http://a.com)", ("(", "http:")),
+        ("<http://a.com>", ("<", "http:")),
+        # Case is ignored
+        ("HTTP://a.com", ("", "HTTP:")),
+        # The tail is not checked
+        ("http: hello", ("", "http:")),
+    ],
+)
+def test_api_rebuilder_schema_search(text, expected):
+    rebuilder = REBuilder({"schema_names": ["http:"]})
+
+    match = rebuilder.get_schema_search().search(text)
+
+    assert match.groups() == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Inside a word
+        "xhttp://a.com",
+        # `_` is not a separator
+        "_http://a.com",
+        # No schema name
+        "hello",
+    ],
+)
+def test_api_rebuilder_schema_search_not_found(text):
+    rebuilder = REBuilder({"schema_names": ["http:"]})
+
+    assert rebuilder.get_schema_search().search(text) is None
