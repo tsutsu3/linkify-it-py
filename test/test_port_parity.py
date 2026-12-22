@@ -39,6 +39,33 @@ PORT_LINKS_CUT_AT_MAX_LENGTH = [
     ("//", "//a.com/" + "b" * MAX_LENGTH),
 ]
 
+# Case mismatches in non-ASCII TLDs, as in linkify-it 6.1.2. (TLD to add, text)
+# linkify-it treats two characters as the same only if their upper case is the
+# same single character. A non-ASCII character never matches an ASCII one.
+# Python's re matches more pairs, such as ß and ẞ.
+PORT_TLD_LINKS = [
+    ("straße", "example.straße"),
+    ("рф", "пример.РФ"),
+    ("ſk", "example.ſk"),
+    ("İx", "example.İx"),
+    ("ıx", "example.ıx"),
+    # ς and σ have the same upper case Σ
+    ("σx", "example.ςx"),
+    # ǆ and ǅ have the same upper case Ǆ
+    ("ǅx", "example.ǆx"),
+]
+PORT_TLD_NOT_LINKS = [
+    # ß (U+00DF) and ẞ (U+1E9E) look alike.
+    # ß has no single upper case character, so linkify-it treats them as different.
+    ("straße", "example.straẞe"),
+    ("straẞe", "example.straße"),
+    # ſ, K (Kelvin sign), İ and ı are never the same as an ASCII letter
+    ("ſk", "example.sk"),
+    ("\u212aa", "example.ka"),
+    ("İx", "example.ix"),
+    ("ıx", "example.Ix"),
+]
+
 
 def dummy(_):
     pass
@@ -94,6 +121,22 @@ def test_port_links_cut_at_max_length(schema, line):
 @pytest.mark.parametrize("line", PORT_NOT_LINKS_NEWLINE)
 def test_port_not_links_newline(line):
     linkifyit = LinkifyIt({"fuzzy_link": True, "fuzzy_ip": True})
+
+    assert linkifyit.test(line) is False
+    assert linkifyit.match(line) is None
+
+
+@pytest.mark.parametrize("tld,line", PORT_TLD_LINKS)
+def test_port_tld_links(tld, line):
+    linkifyit = LinkifyIt({"fuzzy_link": True, "tlds": [tld]})
+
+    assert linkifyit.test(line) is True
+    assert linkifyit.match(line)[0].text == line
+
+
+@pytest.mark.parametrize("tld,line", PORT_TLD_NOT_LINKS)
+def test_port_tld_not_links(tld, line):
+    linkifyit = LinkifyIt({"fuzzy_link": True, "tlds": [tld]})
 
     assert linkifyit.test(line) is False
     assert linkifyit.match(line) is None

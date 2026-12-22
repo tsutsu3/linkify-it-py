@@ -23,6 +23,8 @@ from .test_port_parity import (
     PORT_LINKS_CUT_AT_MAX_LENGTH,
     PORT_LINKS_MAX_LENGTH,
     PORT_NOT_LINKS_NEWLINE,
+    PORT_TLD_LINKS,
+    PORT_TLD_NOT_LINKS,
 )
 from .utils import read_fixture_file
 
@@ -48,16 +50,8 @@ PORT_NOT_LINKS = read_fixture_file(FIXTURE_PATH.joinpath("port_not_links.txt"))
 DIVERGENCE_LINKS = read_fixture_file(FIXTURE_PATH.joinpath("divergence_links.txt"))
 
 
-@lru_cache(maxsize=None)
-def upstream_results():
-    """Run every case through linkify-it in one Node process."""
-    texts = sorted(
-        {line for _, line, _ in PORT_LINKS + PORT_NOT_LINKS + DIVERGENCE_LINKS}
-        | set(PORT_NOT_LINKS_NEWLINE)
-        | {PORT_LINKS_MAX_LENGTH, DIVERGENCE_MAX_LENGTH}
-        | {line for _, line in PORT_LINKS_CUT_AT_MAX_LENGTH}
-    )
-    cases = [{"text": text, "options": UPSTREAM_OPTIONS} for text in texts]
+def run_upstream(cases):
+    """Run the cases through linkify-it in one Node process."""
     proc = subprocess.run(
         ["node", str(UPSTREAM_PATH / "run.cjs")],
         input=json.dumps(cases),
@@ -65,7 +59,31 @@ def upstream_results():
         encoding="utf-8",
         check=True,
     )
-    return dict(zip(texts, json.loads(proc.stdout)))
+    return json.loads(proc.stdout)
+
+
+@lru_cache(maxsize=None)
+def upstream_results():
+    """Run every fixture case through linkify-it."""
+    texts = sorted(
+        {line for _, line, _ in PORT_LINKS + PORT_NOT_LINKS + DIVERGENCE_LINKS}
+        | set(PORT_NOT_LINKS_NEWLINE)
+        | {PORT_LINKS_MAX_LENGTH, DIVERGENCE_MAX_LENGTH}
+        | {line for _, line in PORT_LINKS_CUT_AT_MAX_LENGTH}
+    )
+    cases = [{"text": text, "options": UPSTREAM_OPTIONS} for text in texts]
+    return dict(zip(texts, run_upstream(cases)))
+
+
+@lru_cache(maxsize=None)
+def upstream_tld_results():
+    """Run every TLD case through linkify-it, with the TLD as the only one."""
+    pairs = PORT_TLD_LINKS + PORT_TLD_NOT_LINKS
+    cases = [
+        {"text": line, "options": {"fuzzyLink": True, "tlds": [tld]}}
+        for tld, line in pairs
+    ]
+    return dict(zip(pairs, run_upstream(cases)))
 
 
 @pytest.mark.parametrize("number,line,expected", PORT_LINKS)
@@ -118,3 +136,19 @@ def test_divergence_max_length_differs_from_upstream():
     result = upstream_results()[DIVERGENCE_MAX_LENGTH]
 
     assert result["matches"][:1] != [DIVERGENCE_MAX_LENGTH]
+
+
+@pytest.mark.parametrize("tld,line", PORT_TLD_LINKS)
+def test_port_tld_links_match_upstream(tld, line):
+    result = upstream_tld_results()[(tld, line)]
+
+    assert result["test"] is True
+    assert result["matches"][0] == line
+
+
+@pytest.mark.parametrize("tld,line", PORT_TLD_NOT_LINKS)
+def test_port_tld_not_links_match_upstream(tld, line):
+    result = upstream_tld_results()[(tld, line)]
+
+    assert result["test"] is False
+    assert result["matches"] == []
