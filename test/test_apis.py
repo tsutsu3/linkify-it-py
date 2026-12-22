@@ -428,3 +428,12 @@ def test_api_rebuilder_schema_search_not_found(text):
     rebuilder = REBuilder({"schema_names": ["http:"]})
 
     assert rebuilder.get_schema_search().search(text) is None
+
+
+def test_api_add_empty_definition():
+    linkifyit = LinkifyIt().add("http:", {})
+
+    # test_schema_at raise `KeyError: 'validate'`
+    # E     validate = self._schemas[schema.lower()]["validate"]
+    with pytest.raises(KeyError, match="validate"):
+        linkifyit.test("http://a.com")

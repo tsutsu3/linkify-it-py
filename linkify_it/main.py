@@ -283,7 +283,10 @@ class LinkifyIt:
             schema: Rule name (fixed pattern prefix).
             definition: Schema definition, or ``None`` to disable the rule.
         """
-        if not definition:
+        # if not definition:
+        # `{}` is false in Python but true in JavaScript.
+        # Only None disables the rule.
+        if definition is None:
             self._schemas.pop(schema, None)
         else:
             def_: _Schema = {
