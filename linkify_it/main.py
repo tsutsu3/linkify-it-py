@@ -278,7 +278,8 @@ class LinkifyIt:
         <https://github.com/markdown-it/linkify-it/blob/master/examples/twitter.mjs>`_.
 
         Args:
-            schema: Rule name (fixed pattern prefix).
+            schema: Rule name (fixed pattern prefix). A rule with an empty name
+                is never used.
             definition: Schema definition, or ``None`` to disable the rule.
         """
         # if not definition:

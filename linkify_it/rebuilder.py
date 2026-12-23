@@ -514,6 +514,7 @@ class REBuilder:
             # Skip empty names. If no name is left, use _NONE as a dummy pattern
             # that never matches. An empty pattern would match everywhere and
             # make test() and match() loop forever.
+            # A rule with an empty name is never used.
             schema_names = self.opts.get("schema_names") or []
             names = [
                 _unicode_case(self.escape_re(name)) for name in schema_names if name

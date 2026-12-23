@@ -211,7 +211,7 @@ print(linkify.match(sample)[0].text)
 ## Differences from linkify-it 6.1.2
 
 `linkify-it-py v3` follows `linkify-it v6.1.2`.
-Results are the same, except where Python strings and regular expressions differ from JavaScript ones.
+Results are the same, except where Python strings and regular expressions differ from JavaScript ones, and where linkify-it never returns.
 
 Python strings are sequences of code points, while JavaScript strings are sequences of UTF-16 code units.
 A character outside the BMP, such as an emoji, counts once in Python and twice in JavaScript.
@@ -221,6 +221,8 @@ A character outside the BMP, such as an emoji, counts once in Python and twice i
 | Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
 | Arguments of schema callbacks | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`; use a closure to access the `LinkifyIt` object |
 | Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
+| Rule with an empty schema name, `.add("", definition)` | Used by `.test()` and `.match_at_start()`; `.match()` never returns | Never used |
+| All schemas removed with `.add(schema, None)` | `.test()` and `.match()` never return | Return no links |
 
 ## API
 

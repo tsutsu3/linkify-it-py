@@ -365,6 +365,21 @@ def test_api_add_rule_with_empty_name(text, expected):
     assert [match.raw for match in linkifyit.match(text) or []] == expected
 
 
+# A rule with an empty name gives no links, even if its validator accepts everything.
+# linkify-it differs here. test() and match_at_start() find "a" in "abc", and
+# match() never returns.
+@pytest.mark.timeout(10)
+def test_api_add_rule_with_empty_name_is_never_used():
+    def validate(text, pos):
+        return 1
+
+    linkifyit = LinkifyIt().add("", {"validate": validate})
+
+    assert not linkifyit.test("abc")
+    assert linkifyit.match("abc") is None
+    assert linkifyit.match_at_start("abc") is None
+
+
 @pytest.mark.parametrize(
     "names,expected",
     [
