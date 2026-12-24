@@ -504,13 +504,22 @@ class REBuilder:
 
     def get_schema_names(self) -> re.Pattern[str]:
         if self.cache.get("schema_names") is None:
-            self.cache["schema_names"] = re.compile(
-                "|".join(
-                    _unicode_case(self.escape_re(name))
-                    for name in self.opts.get("schema_names") or []
-                ),
-                _FLAGS,
-            )
+            # self.cache["schema_names"] = re.compile(
+            #     "|".join(
+            #         _unicode_case(self.escape_re(name))
+            #         for name in self.opts.get("schema_names") or []
+            #     ),
+            #     _FLAGS,
+            # )
+            # Skip empty names. If no name is left, use _NONE as a dummy pattern
+            # that never matches. An empty pattern would match everywhere and
+            # make test() and match() loop forever.
+            # A rule with an empty name is never used.
+            schema_names = self.opts.get("schema_names") or []
+            names = [
+                _unicode_case(self.escape_re(name)) for name in schema_names if name
+            ]
+            self.cache["schema_names"] = re.compile("|".join(names) or _NONE, _FLAGS)
 
         return self.cache["schema_names"]
 

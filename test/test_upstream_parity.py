@@ -19,6 +19,8 @@ import pytest
 
 from .test_port_parity import (
     DIVERGENCE_MAX_LENGTH,
+    MAX_LENGTH,
+    PORT_LINKS_CUT_AT_MAX_LENGTH,
     PORT_LINKS_MAX_LENGTH,
     PORT_NOT_LINKS_NEWLINE,
 )
@@ -53,6 +55,7 @@ def upstream_results():
         {line for _, line, _ in PORT_LINKS + PORT_NOT_LINKS + DIVERGENCE_LINKS}
         | set(PORT_NOT_LINKS_NEWLINE)
         | {PORT_LINKS_MAX_LENGTH, DIVERGENCE_MAX_LENGTH}
+        | {line for _, line in PORT_LINKS_CUT_AT_MAX_LENGTH}
     )
     cases = [{"text": text, "options": UPSTREAM_OPTIONS} for text in texts]
     proc = subprocess.run(
@@ -93,6 +96,14 @@ def test_port_links_max_length_match_upstream():
 
     assert result["test"] is True
     assert result["matches"][0] == PORT_LINKS_MAX_LENGTH
+
+
+@pytest.mark.parametrize("schema,line", PORT_LINKS_CUT_AT_MAX_LENGTH)
+def test_port_links_cut_at_max_length_match_upstream(schema, line):
+    result = upstream_results()[line]
+
+    assert result["test"] is True
+    assert result["matches"][0] == line[: len(schema) + MAX_LENGTH]
 
 
 @pytest.mark.parametrize("line", PORT_NOT_LINKS_NEWLINE)
