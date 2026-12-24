@@ -6,16 +6,18 @@ linkify-it does with ``.source``.
 
 Differences forced by Python's :mod:`re`:
 
-- JavaScript regexps without the ``u`` flag match ``\\d`` and fold case for
-  ASCII only, so every pattern is compiled with :data:`re.ASCII`. Non-ASCII
-  TLDs and schema names are wrapped in ``(?u:...)`` to keep their case
-  folding.
+- JavaScript regexps without the ``u`` flag match ``\\d`` for ASCII only, so
+  every pattern is compiled with :data:`re.ASCII`. This also turns off
+  ignoring case for non-ASCII characters. Non-ASCII characters of TLDs and
+  schema names are replaced with the characters JavaScript treats as the same.
 - ``$`` also matches before a trailing newline in Python, so ``\\Z`` is used.
 - The ``g`` and ``y`` flags have no counterpart: callers use
   ``pattern.search(text, pos)`` and ``pattern.match(text, pos)``.
 """
 
 import re
+from collections import defaultdict
+from functools import cache
 from typing import TypedDict
 
 from ._ucre_data import SRC_ANY, SRC_CC, SRC_P, SRC_Z
@@ -29,9 +31,56 @@ _FLAGS_I = re.IGNORECASE | re.ASCII
 _NONE = r"\Z#none#\Z"
 
 
-def _unicode_case(src: str) -> str:
-    """Keep case folding for non-ASCII text under :data:`re.ASCII`."""
-    return src if src.isascii() else f"(?u:{src})"
+# def _unicode_case(src: str) -> str:
+#     """Keep case folding for non-ASCII text under :data:`re.ASCII`."""
+#     return src if src.isascii() else f"(?u:{src})"
+
+
+def _canonicalize(c: str) -> str:
+    """Canonicalize of a JavaScript regexp with `i` and without `u`."""
+    upper = c.upper()
+    # ß becomes SS. A character with no single upper case stays as it is.
+    if len(upper) != 1:
+        return c
+    # A non-ASCII character never becomes the same as an ASCII one.
+    if ord(c) >= 128 and ord(upper) < 128:
+        return c
+    return upper
+
+
+@cache
+def _same_case_chars() -> dict[str, str]:
+    """Map each non-ASCII BMP character to the characters JavaScript treats as
+    the same, when there is more than one."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    for i in range(128, 0x10000):
+        if 0xD800 <= i < 0xE000:
+            continue
+        c = chr(i)
+        groups[_canonicalize(c)].append(c)
+
+    table = {}
+    for chars in groups.values():
+        if len(chars) > 1:
+            for c in chars:
+                table[c] = "".join(chars)
+    return table
+
+
+def _js_ignore_case(src: str) -> str:
+    """Ignore case for non-ASCII characters as a JavaScript regexp does with
+    `i` and without `u`.
+
+    :data:`re.ASCII` ignores case for ASCII only. Replace each non-ASCII
+    character with the set of characters that JavaScript treats as the same,
+    such as ``[Рр]`` for ``р``. Characters outside the BMP are kept, since
+    JavaScript without `u` does not ignore their case.
+    """
+    if src.isascii():
+        return src
+
+    table = _same_case_chars()
+    return "".join(f"[{table[c]}]" if c in table else c for c in src)
 
 
 REBuilderOptions = TypedDict(
@@ -276,8 +325,12 @@ class REBuilder:
         if self.cache.get("tld") is not None:
             return self.cache["tld"]
 
+        # tlds_src = "|".join(
+        #     _unicode_case(tld)
+        #     for tld in sorted(set(self.opts.get("tlds") or []), reverse=True)
+        # )
         tlds_src = "|".join(
-            _unicode_case(tld)
+            _js_ignore_case(tld)
             for tld in sorted(set(self.opts.get("tlds") or []), reverse=True)
         )
 
@@ -516,8 +569,11 @@ class REBuilder:
             # make test() and match() loop forever.
             # A rule with an empty name is never used.
             schema_names = self.opts.get("schema_names") or []
+            # names = [
+            #     _unicode_case(self.escape_re(name)) for name in schema_names if name
+            # ]
             names = [
-                _unicode_case(self.escape_re(name)) for name in schema_names if name
+                _js_ignore_case(self.escape_re(name)) for name in schema_names if name
             ]
             self.cache["schema_names"] = re.compile("|".join(names) or _NONE, _FLAGS)
 

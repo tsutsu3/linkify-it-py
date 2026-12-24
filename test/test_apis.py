@@ -452,3 +452,25 @@ def test_api_add_empty_definition():
     # E     validate = self._schemas[schema.lower()]["validate"]
     with pytest.raises(KeyError, match="validate"):
         linkifyit.test("http://a.com")
+
+
+# Case mismatches in non-ASCII schema names, as in linkify-it 6.1.2.
+@pytest.mark.parametrize(
+    "name,text,expected",
+    [
+        # The same characters as the name
+        ("straße:", "straße:x", ["straße:x"]),
+        # Upper case Cyrillic. Each of р and ф has one upper case character.
+        ("рф:", "РФ:x", ["РФ:x"]),
+        # ß (U+00DF) and ẞ (U+1E9E) look alike.
+        # ß has no single upper case character, so linkify-it treats them as different.
+        ("straße:", "straẞe:x", []),
+    ],
+)
+def test_api_add_rule_with_non_ascii_name(name, text, expected):
+    def validate(text, pos):
+        return 1
+
+    linkifyit = LinkifyIt().add(name, {"validate": validate})
+
+    assert [match.raw for match in linkifyit.match(text) or []] == expected
