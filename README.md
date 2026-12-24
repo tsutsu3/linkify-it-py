@@ -46,7 +46,7 @@ conda install -c conda-forge linkify-it-py
 from linkify_it import LinkifyIt
 
 
-linkify = LinkifyIt()
+linkify = LinkifyIt({"fuzzy_link": True})
 
 print(linkify.test("Site github.com!"))
 # => True
@@ -59,7 +59,7 @@ print(linkify.match("Site github.com!"))
 #         'raw': 'github.com',
 #         'text': 'github.com',
 #         'url': 'http://github.com'
-#     }]
+#     })]
 ```
 
 ### Example 2. With options
@@ -69,15 +69,14 @@ from linkify_it import LinkifyIt
 from linkify_it.tlds import TLDS
 
 
-# Reload full tlds list & add unofficial `.onion` domain.
 linkify = (
-    LinkifyIt()
+    LinkifyIt({"fuzzy_link": True})
     .tlds(TLDS)               # Reload with full tlds list
     .tlds("onion", True)      # Add unofficial `.onion` domain
-    .add("git:", "http:")     # Add `git:` protocol as "alias"
     .add("ftp:", None)        # Disable `ftp:` protocol
     .set({"fuzzy_ip": True})  # Enable IPs in fuzzy links (without schema)
 )
+
 print(linkify.test("Site tamanegi.onion!"))
 # => True
 
@@ -89,7 +88,7 @@ print(linkify.match("Site tamanegi.onion!"))
 #         'raw': 'tamanegi.onion',
 #         'text': 'tamanegi.onion',
 #         'url': 'http://tamanegi.onion'
-#     }]
+#     })]
 ```
 
 ### Example 3. Add twitter mentions handler
@@ -102,117 +101,185 @@ from linkify_it import LinkifyIt
 
 linkify = LinkifyIt()
 
-def validate(obj, text, pos):
-    if not obj.re.get("twitter"):
-        obj.re["twitter"] = re.compile(
-            "([a-zA-Z0-9_]){1,15}(?!_)(?=$|" + obj.re["src_ZPCc"] + ")"
-        )
-    # Match at `pos` instead of copying `text[pos:]` for every "@".
-    found = obj.re["twitter"].match(text, pos)
-    if not found:
+twitter = re.compile(f"([a-zA-Z0-9_]){{1,15}}(?!_)(?=\\Z|{linkify.re.src_ZPCc})")
+
+
+def validate(text, pos):
+    match = twitter.match(text, pos)
+    if not match:
         return 0
-    # "@@mention" is invalid
+
+    # Linkifier allows punctuation chars before prefix,
+    # but we additionally disable `@` (`@@mention` is invalid).
     if pos >= 2 and text[pos - 2] == "@":
         return 0
-    return len(found.group())
 
-def normalize(obj, match):
+    return len(match.group(0))
+
+
+def normalize(match):
     match.url = "https://twitter.com/" + re.sub(r"^@", "", match.url)
 
+
 linkify.add("@", {"validate": validate, "normalize": normalize})
+
+print(linkify.match("hello, @tsutsu3!"))
+# => [linkify_it.main.Match({
+#         'schema': '@',
+#         'index': 7,
+#         'last_index': 15,
+#         'raw': '@tsutsu3',
+#         'text': '@tsutsu3',
+#         'url': 'https://twitter.com/tsutsu3'
+#     })]
 ```
 
-## Differences from linkify-it 5.0.4
+### Example 4. Reuse a built-in rule
 
-`linkify-it-py v2` follows `linkify-it v5`, but some results differ.
+Schema functions are not given the linkify object.
+Use the variable that holds it, as a closure.
 
-The length limits keep matching fast on untrusted input.
-Their values are taken from `linkify-it v6`.
+```python
+from linkify_it import LinkifyIt
 
-The Unicode differences come from Python strings, which are sequences of code points rather than UTF-16 code units,
-and from character classes generated from newer Unicode data.
 
-| Area | linkify-it 5.0.4 | linkify-it-py |
+linkify = LinkifyIt()
+
+
+def validate(text, pos):
+    # Accept the same tail as `http:`. `linkify` comes from the enclosing scope.
+    return linkify.test_schema_at(text, "http:", pos)
+
+
+linkify.add("git:", {"validate": validate})
+
+print(linkify.match("Clone git://github.com/tsutsu3/linkify-it-py.git"))
+# => [linkify_it.main.Match({
+#         'schema': 'git:',
+#         'index': 6,
+#         'last_index': 48,
+#         'raw': 'git://github.com/tsutsu3/linkify-it-py.git',
+#         'text': 'git://github.com/tsutsu3/linkify-it-py.git',
+#         'url': 'git://github.com/tsutsu3/linkify-it-py.git'
+#     })]
+```
+
+### Example 5. CJK paired brackets in URL paths
+
+```python
+import re
+
+from linkify_it import LinkifyIt, REBuilder
+
+
+class CJKPairedBrackets(REBuilder):
+    def get_path_extra(self):
+        if not self.cache.get("src_path_extra"):
+            self.cache["src_path_extra"] = re.compile(
+                f"\\（(?:(?!{self.src_ZCc}|[）]).){{0,100}}\\）|"
+                f"\\《(?:(?!{self.src_ZCc}|[》]).){{0,100}}\\》|"
+            )
+
+        return self.cache["src_path_extra"]
+
+
+linkify = LinkifyIt({"rebuilder": CJKPairedBrackets()})
+
+print(linkify.match("https://zh.wikipedia.org/wiki/（你让我）神魂颠倒")[0].text)
+# => https://zh.wikipedia.org/wiki/（你让我）神魂颠倒
+```
+
+### Example 6. Increased nested scopes depth
+
+```python
+from linkify_it import LinkifyIt, REBuilder
+
+
+class DeeperScopes(REBuilder):
+    def nested_pair_re(self, open, close, depth=8):
+        return super().nested_pair_re(open, close, depth)
+
+
+linkify = LinkifyIt({"rebuilder": DeeperScopes()})
+
+sample = "https://latex.codecogs.com/svg.latex?x=\\sqrt{\\sqrt{\\sqrt{\\sqrt{\\sqrt{x}}}}}"
+
+print(linkify.match(sample)[0].text)
+# => https://latex.codecogs.com/svg.latex?x=\sqrt{\sqrt{\sqrt{\sqrt{\sqrt{x}}}}}
+```
+
+## Differences from linkify-it 6.1.2
+
+`linkify-it-py v3` follows `linkify-it v6.1.2`.
+Results are the same, except where Python strings and regular expressions differ from JavaScript ones, and where linkify-it never returns.
+
+Python strings are sequences of code points, while JavaScript strings are sequences of UTF-16 code units.
+A character outside the BMP, such as an emoji, counts once in Python and twice in JavaScript.
+
+| Area | linkify-it 6.1.2 | linkify-it-py |
 | --- | --- | --- |
-| Labels before the TLD in links without a schema and emails without `mailto:` | No limit | At most 10; `a.b.c.d.e.f.g.h.i.j.example.com` is not linked |
-| Length after the schema prefix (built-in schemas, custom schemas with a regex validator) | No limit | 10,000 characters; longer links are cut |
-| `()`, `[]`, `{}` pair in a URL path | No limit | At most 1,000 characters inside; a longer pair ends the link before it |
-| `"` or `'` pair in a URL path | No limit | At most 100 characters inside; a longer pair ends the link before it |
-| Punctuation outside the BMP in a hostname, e.g. `a𐩐b.com` | Not a terminator; matches `a𐩐b.com` | Ends the hostname; matches `b.com` |
-| Unicode data | 15.1.0 | 16.0.0; 13 characters added in 16.0, e.g. U+1B4E, end a hostname |
 | Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
+| Arguments of schema callbacks | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`; use a closure to access the `LinkifyIt` object |
+| Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
+| Rule with an empty schema name, `.add("", definition)` | Used by `.test()` and `.match_at_start()`; `.match()` never returns | Never used |
+| All schemas removed with `.add(schema, None)` | `.test()` and `.match()` never return | Return no links |
 
 ## API
 
 [API documentation](https://linkify-it-py.readthedocs.io/en/latest/)
 
-### LinkifyIt(schemas, options)
+### LinkifyIt(options=None)
 
-Creates new linkifier instance with optional additional schemas.
+Creates new linkifier instance.
 
 By default understands:
 
 - `http(s)://...` , `ftp://...`, `mailto:...` & `//...` links
-- "fuzzy" links and emails (google.com, foo@bar.com).
-
-`schemas` is an dict, where each key/value describes protocol/rule:
-
-- __key__ - link prefix (usually, protocol name with `:` at the end, `skype:`
-  for example). `linkify-it-py` makes sure that prefix is not preceded with
-  alphanumeric char.
-- __value__ - rule to check tail after link prefix
-  - _str_
-    - just alias to existing rule
-  - _dict_
-    - _validate_ - either a `re.Pattern` (start with `^`, and don't include the
-      link prefix itself), or a validator `function` which, given arguments
-      _self_, _text_ and _pos_, returns the length of a match in _text_
-      starting at index _pos_.  _pos_ is the index right after the link prefix.
-      _self_ can be used to access the linkify object to cache data.
-    - _normalize_ - optional function to normalize text & url of matched result
-      (for example, for twitter mentions).
+- "fuzzy" emails (foo@bar.com).
 
 `options`:
 
-- __fuzzy_link__ - recognize URL-s without `http(s)://` head. Default `True`.
+- __fuzzy_link__ - recognize URL-s without `http(s)://` head. Default `False`.
 - __fuzzy_ip__ - allow IPs in fuzzy links above. Can conflict with some texts
   like version numbers. Default `False`.
 - __fuzzy_email__ - recognize emails without `mailto:` prefix. Default `True`.
+- __tlds__ - allowed TLDs list for fuzzy links. Replaces the default list
+  when set.
 - __---__ - set `True` to terminate link with `---` (if it's considered as long dash).
+  Default `False`.
+- __rebuilder__ - custom `REBuilder` instance for patched regex fragments.
+- __url_auth__ - recognize authentication data in URLs. Default `False`.
+- __max_length__ - maximum link length. Default `10000`.
+
+`linkifyit(options=None)` is a shortcut for `LinkifyIt(options)`.
 
 ### .test(text)
 
 Searches linkifiable pattern and returns `True` on success or `False` on fail.
 
-### .pretest(text)
-
-Quick check if link MAY BE can exist. Can be used to optimize more expensive
-`.test()` calls. Return `False` if link can not be found, `True` - if `.test()`
-call needed to know exactly.
-
-### .test_schema_at(text, name, position)
+### .test_schema_at(text, schema, pos)
 
 Similar to `.test()` but checks only specific protocol tail exactly at given
 position. Returns length of found pattern (0 on fail).
 
 ### .match(text)
 
-Returns `list` of found link matches or null if nothing found.
+Returns `list` of found link matches or `None` if nothing found.
 
 Each match has:
 
 - __schema__ - link schema, can be empty for fuzzy links, or `//` for
   protocol-neutral links.
 - __index__ - offset of matched text
-- __last_index__ - index of next char after mathch end
+- __last_index__ - index of next char after match end
 - __raw__ - matched text
 - __text__ - normalized text
 - __url__ - link, generated from matched text
 
-### .matchAtStart(text)
+### .match_at_start(text)
 
 Checks if a match exists at the start of the string. Returns `Match`
-(see docs for `match(text)`) or null if no URL is at the start.
+(see docs for `match(text)`) or `None` if no URL is at the start.
 Doesn't work with fuzzy links.
 
 ### .tlds(list_tlds, keep_old=False)
@@ -226,13 +293,27 @@ to avoid false positives. By default:
 
 If that's not enough, you can reload defaults with more detailed zones list.
 
-### .add(key, value)
+### .add(schema, definition)
 
-Add a new schema to the schemas object. As described in the constructor
-definition, `key` is a link prefix (`skype:`, for example), and `value`
-is a `str` to alias to another schema, or an `dict` with `validate` and
-optionally `normalize` definitions.  To disable an existing rule, use
-`.add(key, None)`.
+Add a new schema to the schemas object.
+
+`schema` is a link prefix (usually, protocol name with `:` at the end, `skype:`
+for example). `linkify-it-py` makes sure that prefix is not preceded with
+alphanumeric char.
+
+`definition` is a rule to check tail after link prefix:
+
+- _dict_
+  - _validate_ - validator function which, given arguments _text_ and _pos_,
+    returns the length of a match in _text_ starting at index _pos_.
+    _pos_ is the index right after the link prefix.
+  - _normalize_ - optional function to normalize text & url of matched result
+    (for example, for twitter mentions). Given argument _match_.
+
+  Unlike linkify-it, the linkify object is not passed to these functions.
+  Use the variable that holds it, as a closure, if they need it (see Example 4).
+
+To disable an existing rule, use `.add(schema, None)`.
 
 ### .set(options)
 

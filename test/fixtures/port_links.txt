@@ -3,20 +3,6 @@
 %
 
 %
-% `;` in the email name. Upstream's src_email_name has allowed it since 5.0.0,
-% but this port dropped it from both halves of the character class.
-%
-a;b@example.com
-
-foo;bar;baz@example.com
-
-;a@example.com
-
-a;@example.com
-
-mailto:a;b@example.com
-
-%
 % Astral-plane characters in host names. uc-micro-py's classes are UTF-16
 % surrogate-pair regexes from JavaScript, so they never fire on Python str and
 % these hosts are not recognized. linkify-it handles them.
@@ -42,6 +28,32 @@ b.com
 
 a።b.com
 b.com
+
+%
+% Astral and Unicode 16.0 punctuation terminates a host as well. linkify-it
+% 5.0.4 kept the whole "a𐩐b.com", where U+10A50 is two UTF-16 code units and
+% only the first was recognized, and did not know U+1B4E (Unicode 16.0).
+%
+a𐩐b.com
+b.com
+
+a𑁍b.com
+b.com
+
+a᭎b.com
+b.com
+
+%
+% These are the longest cases that linkify-it matches in full. Each astral
+% character takes two UTF-16 code units. divergence_links.txt has longer cases.
+% The 50 emoji fill the 100-code-unit limit for a quoted path part.
+%
+http://a.com/"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"x
+
+%
+% The 32 characters fill the 64-code-unit window for a fuzzy host.
+%
+𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷.com
 
 %
 % Non-ASCII digits after a host. Python's `\d` matches any Unicode digit, while

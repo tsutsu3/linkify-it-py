@@ -20,10 +20,10 @@ linkify\_it.tlds module
    :undoc-members:
    :show-inheritance:
 
-linkify\_it.ucre module
------------------------
+linkify\_it.rebuilder module
+----------------------------
 
-.. automodule:: linkify_it.ucre
+.. automodule:: linkify_it.rebuilder
    :members:
    :undoc-members:
    :show-inheritance:
