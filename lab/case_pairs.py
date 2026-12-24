@@ -102,7 +102,8 @@ def main() -> None:
     print(f"Python {sys.version.split()[0]} (Unicode {unicodedata.unidata_version})")
     print(f"Node.js (Unicode {upstream['unicode']})")
     print(
-        f"{len(js_sorted_chars)} cased characters, {len(diff_data)} with other case mappings"
+        f"{len(js_sorted_chars)} cased characters, "
+        f"{len(diff_data)} with other case mappings"
     )
 
     for name in ("schema_names", "tld"):
