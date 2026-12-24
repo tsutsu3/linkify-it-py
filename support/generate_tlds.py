@@ -49,7 +49,8 @@ def sort_key(item: tuple[str, str | None]) -> tuple[bool, str]:
 
 
 def main() -> int:
-    with urllib.request.urlopen(SOURCE) as response:
+    # SOURCE is a fixed https URL.
+    with urllib.request.urlopen(SOURCE) as response:  # nosec B310
         body = response.read().decode("ascii")
 
     lines = body.split("\n")
