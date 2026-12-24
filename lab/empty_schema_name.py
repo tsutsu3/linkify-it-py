@@ -41,10 +41,10 @@ def run_port(method: str, text: str) -> Any:
     return [match.raw for match in matches] if matches else None
 
 
-def run_upstream(method: str, text: str) -> Any:
+def run_upstream(method: str) -> Any:
     try:
         proc = subprocess.run(
-            ["node", str(ROOT / "empty_schema_name.cjs"), method, text],
+            ["node", str(ROOT / "empty_schema_name.cjs"), method],
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -60,7 +60,7 @@ def main() -> None:
     print(f"add('', validate), text {TEXT!r}")
     print(f"{'method':16} {'linkify-it':24} port")
     for method in METHODS:
-        upstream = run_upstream(method, TEXT)
+        upstream = run_upstream(method)
         port = run_port(method, TEXT)
         print(f"{method:16} {json.dumps(upstream):24} {json.dumps(port)}")
 

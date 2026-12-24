@@ -1,0 +1,5 @@
+---
+# Scripts for developers only. They are not part of the package.
+exclude_paths:
+  - "lab/**"
+  - "benchmark/**"

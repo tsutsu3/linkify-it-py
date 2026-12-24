@@ -101,6 +101,8 @@ LinkifyOptions = TypedDict(
 )
 
 
+# Codacy runs Pylint, which reports E0239 here.
+# pylint: disable-next=inherit-non-class
 class LinkifyConstructorOptions(LinkifyOptions, total=False):
     # Custom regular expression builder.
     rebuilder: REBuilder
