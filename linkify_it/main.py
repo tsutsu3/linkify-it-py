@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from functools import partial
 from typing import TypedDict, cast
 
 from .rebuilder import REBuilder, REBuilderOptions
@@ -15,32 +16,62 @@ from .rebuilder import REBuilder, REBuilderOptions
 class _SchemaOptsRequired(TypedDict):
     # Checks text after the schema prefix. Should return matched tail length on
     # success, or `0` on fail.
-    validate: Callable[[str, int, "LinkifyIt"], int]
+    validate: Callable[[str, int], int]
+
+
+# linkify-it passes the linkifier to every schema callback as `self`. The port
+# binds it to the built-in callbacks instead, so callbacks take only `(text,
+# pos)` and `(match)`.
+class _DefaultSchema(TypedDict):
+    validate: Callable[["LinkifyIt", str, int], int]
+    normalize: Callable[["LinkifyIt", "Match"], None]
+
+
+def _bind(schema: "_DefaultSchema", linkify: "LinkifyIt") -> "_Schema":
+    return {
+        "validate": partial(schema["validate"], linkify),
+        "normalize": partial(schema["normalize"], linkify),
+    }
+
+
+def _end(pos: int, linkify: "LinkifyIt") -> int:
+    # Where linkify-it cuts the text in testSchemaAt. Matching up to here gives
+    # the same result as matching the slice.
+    return pos + linkify._opts["max_length"]
 
 
 # The functions linkify-it writes inline in `web_schema` and `defaultSchemas`.
-def _web_validate(text: str, pos: int, self: "LinkifyIt") -> int:
+def _web_validate(linkify: "LinkifyIt", text: str, pos: int) -> int:
     # `y` in linkify-it: match at pos.
-    m = self.re.get_http_validator().match(text, pos)
+    m = linkify.re.get_http_validator().match(text, pos, _end(pos, linkify))
     return len(m.group(0)) if m else 0
 
 
-def _relative_proto_validate(text: str, pos: int, self: "LinkifyIt") -> int:
+def _relative_proto_validate(linkify: "LinkifyIt", text: str, pos: int) -> int:
     # Reject `://` & `///` before scanning the tail to avoid repeated scans.
     if pos >= 3 and (text[pos - 3] == ":" or text[pos - 3] == "/"):
         return 0
 
-    m = self.re.get_relative_proto_validator().match(text, pos)
+    m = linkify.re.get_relative_proto_validator().match(text, pos, _end(pos, linkify))
     return len(m.group(0)) if m else 0
 
 
-def _mailto_validate(text: str, pos: int, self: "LinkifyIt") -> int:
-    m = self.re.get_mailto_validator().match(text, pos)
+def _mailto_validate(linkify: "LinkifyIt", text: str, pos: int) -> int:
+    m = linkify.re.get_mailto_validator().match(text, pos, _end(pos, linkify))
     return len(m.group(0)) if m else 0
 
 
-def _default_normalize(match: "Match", self: "LinkifyIt") -> None:
-    self.normalize(match)
+def _default_normalize(linkify: "LinkifyIt", match: "Match") -> None:
+    linkify.normalize(match)
+
+
+# Validators that stop at `_end` themselves, so test_schema_at does not slice
+# the text for them.
+_BUILTIN_VALIDATORS = (_web_validate, _relative_proto_validate, _mailto_validate)
+
+
+def _is_builtin(validate: Callable[[str, int], int]) -> bool:
+    return isinstance(validate, partial) and validate.func in _BUILTIN_VALIDATORS
 
 
 # =============================================================================
@@ -80,12 +111,12 @@ class SchemaOpts(_SchemaOptsRequired, total=False):
 
     # Optional function to normalize `text` and `url` of matched result, for
     # example for `@twitter` mentions.
-    normalize: Callable[["Match", "LinkifyIt"], None]
+    normalize: Callable[["Match"], None]
 
 
 class _Schema(TypedDict):
-    validate: Callable[[str, int, "LinkifyIt"], int]
-    normalize: Callable[["Match", "LinkifyIt"], None]
+    validate: Callable[[str, int], int]
+    normalize: Callable[["Match"], None]
 
 
 class _MatchCandidate:
@@ -97,13 +128,13 @@ class _MatchCandidate:
         self.last_index = last_index
 
 
-_web_schema: _Schema = {
+_web_schema: _DefaultSchema = {
     "validate": _web_validate,
     "normalize": _default_normalize,
 }
 
 
-_default_schemas: dict[str, _Schema] = {
+_default_schemas: dict[str, _DefaultSchema] = {
     "http:": _web_schema,
     "https:": _web_schema,
     "ftp:": _web_schema,
@@ -220,7 +251,9 @@ class LinkifyIt:
 
         self._opts: LinkifyOptions = {**_default_options, **linkify_options}
 
-        self._schemas: dict[str, _Schema] = {**_default_schemas}
+        self._schemas: dict[str, _Schema] = {
+            name: _bind(schema, self) for name, schema in _default_schemas.items()
+        }
 
         self.re: REBuilder = rebuilder or REBuilder()
         self.re.set(
@@ -245,14 +278,18 @@ class LinkifyIt:
         <https://github.com/markdown-it/linkify-it/blob/master/examples/twitter.mjs>`_.
 
         Args:
-            schema: Rule name (fixed pattern prefix).
+            schema: Rule name (fixed pattern prefix). A rule with an empty name
+                is never used.
             definition: Schema definition, or ``None`` to disable the rule.
         """
-        if not definition:
+        # if not definition:
+        # `{}` is false in Python but true in JavaScript.
+        # Only None disables the rule.
+        if definition is None:
             self._schemas.pop(schema, None)
         else:
             def_: _Schema = {
-                "normalize": _default_normalize,
+                "normalize": partial(_default_normalize, self),
                 **definition,
             }
             self._schemas[schema] = def_
@@ -372,11 +409,15 @@ class LinkifyIt:
         if not self._schemas.get(schema.lower()):
             return 0
 
-        return self._schemas[schema.lower()]["validate"](
-            text[0 : pos + self._opts["max_length"]],
-            pos,
-            self,
-        )
+        validate = self._schemas[schema.lower()]["validate"]
+
+        # A slice is a copy in Python, so slicing for every prefix is quadratic
+        # in the text length. Built-in validators stop at the same position
+        # without a copy.
+        if _is_builtin(validate):
+            return validate(text, pos)
+
+        return validate(text[0 : pos + self._opts["max_length"]], pos)
 
     def match(self, text: str) -> list[Match] | None:
         """Returns list of found link descriptions or ``None`` on fail. We
@@ -591,7 +632,7 @@ class LinkifyIt:
 
             match = Match(text, candidate.schema, candidate.index, candidate.last_index)
             if match.schema:
-                self._schemas[match.schema]["normalize"](match, self)
+                self._schemas[match.schema]["normalize"](match)
             else:
                 self.normalize(match)
             result.append(match)
@@ -627,7 +668,7 @@ class LinkifyIt:
             m.start() + len(m.group(0)) + length,
         )
 
-        self._schemas[match.schema]["normalize"](match, self)
+        self._schemas[match.schema]["normalize"](match)
         return match
 
     def tlds(self, list_tlds: str | list[str], keep_old: bool = False) -> "LinkifyIt":

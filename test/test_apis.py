@@ -25,7 +25,7 @@ def test_api_extend_tlds():
 
 
 def test_api_add_rule_with_default_normalizer():
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = re.search(r"^\/\/[a-z]+", text[pos:])
 
         return len(match.group(0)) if match else 0
@@ -39,12 +39,12 @@ def test_api_add_rule_with_default_normalizer():
 
 
 def test_api_add_rule_with_normalizer():
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = re.search(r"^\/\/[a-z]+", text[pos:])
 
         return len(match.group(0)) if match else 0
 
-    def normalize(m, self):
+    def normalize(m):
         m.text = re.sub(r"^my:\/\/", "", m.text).upper()
         m.url = m.url.upper()
 
@@ -127,7 +127,7 @@ def test_api_twitter_rule():
 
     twitter = re.compile(f"([a-zA-Z0-9_]){{1,15}}(?!_)(?=\\Z|{linkifyit.re.src_ZPCc})")
 
-    def validate(text, pos, self):
+    def validate(text, pos):
         match = twitter.match(text, pos)
         if not match:
             return 0
@@ -137,7 +137,7 @@ def test_api_twitter_rule():
 
         return len(match.group(0))
 
-    def normalize(m, self):
+    def normalize(m):
         m.url = "https://twitter.com/" + re.sub(r"^@", "", m.url)
 
     linkifyit.add("@", {"validate": validate, "normalize": normalize})
@@ -275,7 +275,9 @@ def test_api_should_not_match_incomplete_links():
     assert not linkifyit.match_at_start("https://")
 
 
+# =============================================================================
 # Python-only tests.
+# =============================================================================
 
 
 def test_api_should_find_a_separator_at_the_fuzzy_window_boundary():
@@ -310,7 +312,7 @@ def test_api_blank_test_match_at_the_start():
     [".", "?", "*", "+", "^", "$", "[", "]", "\\", "(", ")", "{", "}", "|", "-"],
 )
 def test_api_add_rule_with_escape_re_string(escape_str):
-    def validate(text, pos, self):
+    def validate(text, pos):
         return 6 if text.startswith("//test", pos) else 0
 
     linkifyit = LinkifyIt()
@@ -327,3 +329,126 @@ def test_api_tlds_does_not_change_the_given_list():
     linkifyit.tlds("foo", True)
 
     assert my_tlds == ["myroot"]
+
+
+# linkify-it loops forever here. The schema search matches an empty string at the
+# start of the text. The next search then starts from the same position.
+@pytest.mark.parametrize("method_name", ["match", "test"])
+@pytest.mark.timeout(10)
+def test_api_disable_all_rules(method_name):
+    linkifyit = LinkifyIt({"fuzzy_link": True})
+    for schema in ["http:", "https:", "ftp:", "//", "mailto:"]:
+        linkifyit.add(schema, None)
+
+    assert not getattr(linkifyit, method_name)("http://a.com b.com c@d.com")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # No links
+        ("no links", []),
+        # Starts with a link
+        ("http://a.com //b.com c@d.com", ["http://a.com", "//b.com", "c@d.com"]),
+        # A link after other text
+        ("test http://a.com", ["http://a.com"]),
+    ],
+)
+@pytest.mark.timeout(10)
+def test_api_add_rule_with_empty_name(text, expected):
+    def validate(text, pos):
+        return 0
+
+    linkifyit = LinkifyIt().add("", {"validate": validate})
+
+    assert linkifyit.test(text) is bool(expected)
+    assert [match.raw for match in linkifyit.match(text) or []] == expected
+
+
+# A rule with an empty name gives no links, even if its validator accepts everything.
+# linkify-it differs here. test() and match_at_start() find "a" in "abc", and
+# match() never returns.
+@pytest.mark.timeout(10)
+def test_api_add_rule_with_empty_name_is_never_used():
+    def validate(text, pos):
+        return 1
+
+    linkifyit = LinkifyIt().add("", {"validate": validate})
+
+    assert not linkifyit.test("abc")
+    assert linkifyit.match("abc") is None
+    assert linkifyit.match_at_start("abc") is None
+
+
+@pytest.mark.parametrize(
+    "names,expected",
+    [
+        (["http:", "//"], "http:|//"),
+        # Special characters are escaped
+        (["foo.bar:"], r"foo\.bar:"),
+        # Empty names are skipped
+        (["http:", "", "//"], "http:|//"),
+    ],
+)
+def test_api_rebuilder_schema_names(names, expected):
+    rebuilder = REBuilder({"schema_names": names})
+
+    assert rebuilder.get_schema_names().pattern == expected
+
+
+@pytest.mark.parametrize("names", [[], [""]])
+@pytest.mark.parametrize("text", ["", "hello", "http://a.com", "#none#"])
+def test_api_rebuilder_without_schema_names(names, text):
+    rebuilder = REBuilder({"schema_names": names})
+
+    assert rebuilder.get_schema_names().search(text) is None
+    assert rebuilder.get_schema_search().search(text) is None
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # At the start of the text
+        ("http://a.com", ("", "http:")),
+        # After a separator
+        ("see http://a.com", (" ", "http:")),
+        ("(http://a.com)", ("(", "http:")),
+        ("<http://a.com>", ("<", "http:")),
+        # Case is ignored
+        ("HTTP://a.com", ("", "HTTP:")),
+        # The tail is not checked
+        ("http: hello", ("", "http:")),
+    ],
+)
+def test_api_rebuilder_schema_search(text, expected):
+    rebuilder = REBuilder({"schema_names": ["http:"]})
+
+    match = rebuilder.get_schema_search().search(text)
+
+    assert match.groups() == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Inside a word
+        "xhttp://a.com",
+        # `_` is not a separator
+        "_http://a.com",
+        # No schema name
+        "hello",
+    ],
+)
+def test_api_rebuilder_schema_search_not_found(text):
+    rebuilder = REBuilder({"schema_names": ["http:"]})
+
+    assert rebuilder.get_schema_search().search(text) is None
+
+
+def test_api_add_empty_definition():
+    linkifyit = LinkifyIt().add("http:", {})
+
+    # test_schema_at raise `KeyError: 'validate'`
+    # E     validate = self._schemas[schema.lower()]["validate"]
+    with pytest.raises(KeyError, match="validate"):
+        linkifyit.test("http://a.com")

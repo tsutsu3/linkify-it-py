@@ -104,7 +104,7 @@ linkify = LinkifyIt()
 twitter = re.compile(f"([a-zA-Z0-9_]){{1,15}}(?!_)(?=\\Z|{linkify.re.src_ZPCc})")
 
 
-def validate(text, pos, self):
+def validate(text, pos):
     match = twitter.match(text, pos)
     if not match:
         return 0
@@ -117,7 +117,7 @@ def validate(text, pos, self):
     return len(match.group(0))
 
 
-def normalize(match, self):
+def normalize(match):
     match.url = "https://twitter.com/" + re.sub(r"^@", "", match.url)
 
 
@@ -134,7 +134,37 @@ print(linkify.match("hello, @tsutsu3!"))
 #     })]
 ```
 
-### Example 4. CJK paired brackets in URL paths
+### Example 4. Reuse a built-in rule
+
+Schema functions are not given the linkify object.
+Use the variable that holds it, as a closure.
+
+```python
+from linkify_it import LinkifyIt
+
+
+linkify = LinkifyIt()
+
+
+def validate(text, pos):
+    # Accept the same tail as `http:`. `linkify` comes from the enclosing scope.
+    return linkify.test_schema_at(text, "http:", pos)
+
+
+linkify.add("git:", {"validate": validate})
+
+print(linkify.match("Clone git://github.com/tsutsu3/linkify-it-py.git"))
+# => [linkify_it.main.Match({
+#         'schema': 'git:',
+#         'index': 6,
+#         'last_index': 48,
+#         'raw': 'git://github.com/tsutsu3/linkify-it-py.git',
+#         'text': 'git://github.com/tsutsu3/linkify-it-py.git',
+#         'url': 'git://github.com/tsutsu3/linkify-it-py.git'
+#     })]
+```
+
+### Example 5. CJK paired brackets in URL paths
 
 ```python
 import re
@@ -159,7 +189,7 @@ print(linkify.match("https://zh.wikipedia.org/wiki/（你让我）神魂颠倒")
 # => https://zh.wikipedia.org/wiki/（你让我）神魂颠倒
 ```
 
-### Example 5. Increased nested scopes depth
+### Example 6. Increased nested scopes depth
 
 ```python
 from linkify_it import LinkifyIt, REBuilder
@@ -181,7 +211,7 @@ print(linkify.match(sample)[0].text)
 ## Differences from linkify-it 6.1.2
 
 `linkify-it-py v3` follows `linkify-it v6.1.2`.
-Results are the same, except where Python strings and regular expressions differ from JavaScript ones.
+Results are the same, except where Python strings and regular expressions differ from JavaScript ones, and where linkify-it never returns.
 
 Python strings are sequences of code points, while JavaScript strings are sequences of UTF-16 code units.
 A character outside the BMP, such as an emoji, counts once in Python and twice in JavaScript.
@@ -189,7 +219,10 @@ A character outside the BMP, such as an emoji, counts once in Python and twice i
 | Area | linkify-it 6.1.2 | linkify-it-py |
 | --- | --- | --- |
 | Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
+| Arguments of schema callbacks | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`; use a closure to access the `LinkifyIt` object |
 | Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
+| Rule with an empty schema name, `.add("", definition)` | Used by `.test()` and `.match_at_start()`; `.match()` never returns | Never used |
+| All schemas removed with `.add(schema, None)` | `.test()` and `.match()` never return | Return no links |
 
 ## API
 
@@ -271,12 +304,14 @@ alphanumeric char.
 `definition` is a rule to check tail after link prefix:
 
 - _dict_
-  - _validate_ - validator function which, given arguments _text_, _pos_, and
-    _self_, returns the length of a match in _text_ starting at index _pos_.
-    _pos_ is the index right after the link prefix. _self_ can be used to
-    access the linkify object to cache data.
+  - _validate_ - validator function which, given arguments _text_ and _pos_,
+    returns the length of a match in _text_ starting at index _pos_.
+    _pos_ is the index right after the link prefix.
   - _normalize_ - optional function to normalize text & url of matched result
-    (for example, for twitter mentions). Given arguments _match_ and _self_.
+    (for example, for twitter mentions). Given argument _match_.
+
+  Unlike linkify-it, the linkify object is not passed to these functions.
+  Use the variable that holds it, as a closure, if they need it (see Example 4).
 
 To disable an existing rule, use `.add(schema, None)`.
 
