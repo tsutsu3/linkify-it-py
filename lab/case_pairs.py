@@ -3,8 +3,11 @@
 Needs Node.js and `npm ci` in test/upstream. Run from the repository root:
 
     uv run python lab/case_pairs.py
+
+Pass --data to also list the characters with other case mappings.
 """
 
+import argparse
 import json
 import re
 import subprocess
@@ -83,6 +86,14 @@ def code(c: str) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--data",
+        action="store_true",
+        help="list the characters with other case mappings",
+    )
+    args = parser.parse_args()
+
     upstream = run_upstream(cased_chars())
     js_chars = upstream["chars"]
     # The cased characters of both Unicode versions.
@@ -105,6 +116,13 @@ def main() -> None:
         f"{len(js_sorted_chars)} cased characters, "
         f"{len(diff_data)} with other case mappings"
     )
+    if args.data:
+        for c in sorted(diff_data):
+            py, js = py_chars[c], js_chars[c]
+            print(
+                f"  {code(c)}: Python {py['upper']}/{py['lower']}, "
+                f"Node.js {js['upper']}/{js['lower']} (upper/lower)"
+            )
 
     for name in ("schema_names", "tld"):
         logic: list[tuple[str, str, str]] = []
