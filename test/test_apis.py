@@ -452,3 +452,43 @@ def test_api_add_empty_definition():
     # E     validate = self._schemas[schema.lower()]["validate"]
     with pytest.raises(KeyError, match="validate"):
         linkifyit.test("http://a.com")
+
+
+# The match windows are slices, as in linkify-it 6.1.2.
+# `^` in a custom pattern matches at the start of the window.
+class LongMailNames(REBuilder):
+    def get_mail_name(self):
+        if self.cache.get("src_mail_name") is None:
+            self.cache["src_mail_name"] = re.compile("[a-z]{1,100}", re.ASCII)
+
+        return self.cache["src_mail_name"]
+
+
+class HostAtWindowStart(REBuilder):
+    def get_fuzzy_link_host_validator(self):
+        if self.cache.get("fuzzy_link_host_validator") is None:
+            self.cache["fuzzy_link_host_validator"] = re.compile(
+                rf"^({self.get_fuzzy_url_host().pattern})\Z", re.IGNORECASE | re.ASCII
+            )
+
+        return self.cache["fuzzy_link_host_validator"]
+
+
+def test_api_rebuilder_mail_name_at_window_start():
+    # The name window holds the 65 characters before "@".
+    name = "a" * 65
+    text = f"notlink{name}@example.com"
+    linkifyit = LinkifyIt({"rebuilder": LongMailNames()})
+
+    assert linkifyit.test(text)
+    assert [m.text for m in linkifyit.match(text)] == [f"{name}@example.com"]
+
+
+def test_api_rebuilder_fuzzy_host_at_window_start():
+    # The host window starts 64 characters before the TLD, after "--".
+    host = "a" * 30 + "." + "a" * 33 + ".com"
+    text = f"notlink{host}"
+    linkifyit = LinkifyIt({"fuzzy_link": True, "rebuilder": HostAtWindowStart()})
+
+    assert linkifyit.test(text)
+    assert [m.text for m in linkifyit.match(text)] == [host]
