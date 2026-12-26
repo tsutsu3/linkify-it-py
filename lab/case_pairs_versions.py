@@ -1,27 +1,28 @@
 """Run lab/case_pairs.py on each Python version and summarize the results.
 
-Each Python has its own Unicode version. Differences from a different Unicode
+The port uses a case table generated from one Unicode version, so the results
+should not depend on the Python version. Differences from a different Unicode
 version than Node.js show up as data differences.
 
 Needs uv, Node.js and `npm ci` in test/upstream. Run from the repository root:
 
     uv run python lab/case_pairs_versions.py
 
-Pass --data to also show the characters with other case mappings.
+Pass --data to also show the characters with other case groups.
 
 
 Results:
 
     Node.js v24.22.3 (Unicode 17.0)
     schema and tld are logic/data differences.
-    other is the number of cased characters with other case mappings.
+    other is the number of cased characters with other case groups.
 
     Python   Unicode  cased  other  schema  tld
-    3.10.21  13.0.0   2423   26     0/26    0/26
-    3.11.16  14.0.0   2423   16     0/16    0/16
-    3.12.14  15.0.0   2423   16     0/16    0/16
-    3.13.18  15.1.0   2423   16     0/16    0/16
-    3.14.7   16.0.0   2423   6      0/6     0/6
+    3.10.21  13.0.0   2423   0      0/0     0/0
+    3.11.16  14.0.0   2423   0      0/0     0/0
+    3.12.14  15.0.0   2423   0      0/0     0/0
+    3.13.18  15.1.0   2423   0      0/0     0/0
+    3.14.7   16.0.0   2423   0      0/0     0/0
     3.15.3   17.0.0   2423   0      0/0     0/0
 """
 
@@ -49,6 +50,8 @@ def run_case_pairs(version: str, flags: list[str]) -> str:
             "uv",
             "run",
             "--isolated",
+            "--project",
+            str(ROOT.parent),
             "--python",
             version,
             "python",
@@ -83,7 +86,7 @@ def main() -> None:
     parser.add_argument(
         "--data",
         action="store_true",
-        help="show the characters with other case mappings",
+        help="show the characters with other case groups",
     )
     args = parser.parse_args()
     flags = ["--data"] if args.data else []
@@ -102,7 +105,7 @@ def main() -> None:
 
     print(f"Node.js {node_version} (Unicode {node_unicode[1]})")
     print("schema and tld are logic/data differences.")
-    print("other is the number of cased characters with other case mappings.\n")
+    print("other is the number of cased characters with other case groups.\n")
     for row in [head, *rows]:
         line = "  ".join(cell.ljust(width) for cell, width in zip(row, widths))
         print(line.rstrip())

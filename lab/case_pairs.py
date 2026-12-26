@@ -4,7 +4,11 @@ Needs Node.js and `npm ci` in test/upstream. Run from the repository root:
 
     uv run python lab/case_pairs.py
 
-Pass --data to also list the characters with other case mappings.
+The port takes the characters treated as the same case from a table
+generated from one Unicode version. Characters whose group differs from
+Node.js are data differences. The other differences are logic differences.
+
+Pass --data to also list the characters with other case groups.
 """
 
 import argparse
@@ -17,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from linkify_it import REBuilder
+from linkify_it._case_data import SAME_CASE_CHARS
+from linkify_it._case_data import UNIDATA_VERSION as CASE_DATA_VERSION
 from linkify_it.rebuilder import _FLAGS_I
 
 ROOT = Path(__file__).parent
@@ -45,8 +51,6 @@ def run_port(chars: list[str]) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     for c in chars:
         result[c] = {
-            "upper": c.upper(),
-            "lower": c.lower(),
             "schema_names": matches(
                 REBuilder({"schema_names": [c]}).get_schema_names(), text
             ),
@@ -85,43 +89,62 @@ def code(c: str) -> str:
     return f"{c} U+{ord(c):04X}"
 
 
+def js_groups(js_chars: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """Group the non-ASCII characters by Canonicalize of Node.js."""
+    groups: dict[str, list[str]] = {}
+    for c in sorted(js_chars):
+        upper = js_chars[c]["upper"]
+        canonical = upper
+        # Same rules as support/generate_case_data.py.
+        if len(upper) != 1 or (ord(c) >= 128 and ord(upper) < 128):
+            canonical = c
+        groups.setdefault(canonical, []).append(c)
+
+    result = {}
+    for chars in groups.values():
+        for c in chars:
+            if ord(c) >= 128:
+                result[c] = "".join(chars)
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--data",
         action="store_true",
-        help="list the characters with other case mappings",
+        help="list the characters with other case groups",
     )
     args = parser.parse_args()
 
-    upstream = run_upstream(cased_chars())
+    # Add the characters of the table too. They may not be cased in this Python.
+    upstream = run_upstream(sorted({*cased_chars(), *SAME_CASE_CHARS}))
     js_chars = upstream["chars"]
     # The cased characters of both Unicode versions.
     js_sorted_chars = sorted(js_chars)
     py_chars = run_port(js_sorted_chars)
 
-    # Characters whose case mapping differs between the two Unicode versions.
+    # Characters whose case group differs between the table and Node.js.
+    js_group = js_groups(js_chars)
     diff_data = set()
     for c in js_sorted_chars:
-        same = (
-            py_chars[c]["upper"] == js_chars[c]["upper"]
-            and py_chars[c]["lower"] == js_chars[c]["lower"]
-        )
-        if not same:
+        if ord(c) < 128:
+            continue
+        if SAME_CASE_CHARS.get(c, c) != js_group[c]:
             diff_data.add(c)
 
     print(f"Python {sys.version.split()[0]} (Unicode {unicodedata.unidata_version})")
+    print(f"Case table (Unicode {CASE_DATA_VERSION})")
     print(f"Node.js (Unicode {upstream['unicode']})")
     print(
         f"{len(js_sorted_chars)} cased characters, "
-        f"{len(diff_data)} with other case mappings"
+        f"{len(diff_data)} with other case groups"
     )
     if args.data:
         for c in sorted(diff_data):
-            py, js = py_chars[c], js_chars[c]
             print(
-                f"  {code(c)}: Python {py['upper']}/{py['lower']}, "
-                f"Node.js {js['upper']}/{js['lower']} (upper/lower)"
+                f"  {code(c)}: table {SAME_CASE_CHARS.get(c, c)}, "
+                f"Node.js {js_group[c]}"
             )
 
     for name in ("schema_names", "tld"):
