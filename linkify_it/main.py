@@ -357,7 +357,8 @@ class LinkifyIt:
 
                 while (m := mail_host_re.search(text, last_index)) is not None:
                     last_index = m.end()
-                    if mail_name_re.search(text, max(0, m.start() - 65), m.start()):
+                    name = text[max(0, m.start() - 65) : m.start()]
+                    if mail_name_re.search(name):
                         return True
 
         return False
@@ -379,7 +380,7 @@ class LinkifyIt:
                 if start == 0
                 else self.re.get_fuzzy_link_host_validator()
             )
-            host = host_re.search(text, start, last_index)
+            host = host_re.search(text[start:last_index])
             if not host:
                 continue
 
@@ -481,7 +482,7 @@ class LinkifyIt:
                         break
                     mail_host_last_index = m.end()
 
-                    name = mail_name_re.search(text, max(0, m.start() - 65), m.start())
+                    name = mail_name_re.search(text[max(0, m.start() - 65) : m.start()])
                     if not name:
                         continue
 
