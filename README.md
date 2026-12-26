@@ -222,6 +222,7 @@ A character outside the BMP, such as an emoji, counts once in Python and twice i
 | Arguments of schema callbacks | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`; use a closure to access the `LinkifyIt` object |
 | Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
 | Case-insensitive matching of non-ASCII TLDs and schema names | A JavaScript regexp with `i` and without `u`; `ß` and `ẞ`, `ſ` and `s`, `K` (Kelvin sign) and `k`, `ı` and `I` are different | Python's `re`; these pairs match. No IANA TLD contains such characters |
+| Full host check with `---` enabled, from `get_fuzzy_url_host()` of a custom `REBuilder` | Searches `text.slice(index)` | Searches `text` from `index`, since a slice would take quadratic time; `^` and lookbehinds in the pattern see the text before `index` |
 | Rule with an empty schema name, `.add("", definition)` | Used by `.test()` and `.match_at_start()`; `.match()` never returns | Never used |
 | All schemas removed with `.add(schema, None)` | `.test()` and `.match()` never return | Return no links |
 
