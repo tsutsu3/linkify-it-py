@@ -420,7 +420,11 @@ class LinkifyIt:
         if _is_builtin(validate):
             return validate(text, pos)
 
-        return validate(text[0 : pos + self._opts["max_length"]], pos)
+        # A custom validator gets a window of max_length characters on each
+        # side of pos. Each copy has a fixed size, so the time stays linear.
+        max_length = self._opts["max_length"]
+        start = max(0, pos - max_length)
+        return validate(text[start : pos + max_length], pos - start)
 
     def match(self, text: str) -> list[Match] | None:
         """Returns list of found link descriptions or ``None`` on fail. We
