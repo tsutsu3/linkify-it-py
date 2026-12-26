@@ -276,6 +276,10 @@ class LinkifyIt:
         ``definition`` is a rule to check tail after link prefix. To disable an
         existing rule, pass ``None``.
 
+        ``validate(text, pos)`` gets a window of up to ``max_length`` characters
+        before and after the end of the link prefix. ``pos`` is the index right
+        after the prefix in that window.
+
         See `twitter mentions example
         <https://github.com/markdown-it/linkify-it/blob/master/examples/twitter.mjs>`_.
 
