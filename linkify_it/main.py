@@ -276,6 +276,10 @@ class LinkifyIt:
         ``definition`` is a rule to check tail after link prefix. To disable an
         existing rule, pass ``None``.
 
+        ``validate(text, pos)`` gets a window of up to ``max_length`` characters
+        before and after the end of the link prefix. ``pos`` is the index right
+        after the prefix in that window.
+
         See `twitter mentions example
         <https://github.com/markdown-it/linkify-it/blob/master/examples/twitter.mjs>`_.
 
@@ -420,7 +424,11 @@ class LinkifyIt:
         if _is_builtin(validate):
             return validate(text, pos)
 
-        return validate(text[0 : pos + self._opts["max_length"]], pos)
+        # A custom validator gets a window of max_length characters on each
+        # side of pos. Each copy has a fixed size, so the time stays linear.
+        max_length = self._opts["max_length"]
+        start = max(0, pos - max_length)
+        return validate(text[start : pos + max_length], pos - start)
 
     def match(self, text: str) -> list[Match] | None:
         """Returns list of found link descriptions or ``None`` on fail. We
