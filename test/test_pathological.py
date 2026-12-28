@@ -186,18 +186,16 @@ def test_rejects_punycode_labels_with_trailing_hyphens(text):
 
 
 # GHSA-h7gc-wg7m-9242: quadratic custom schema validator scans.
-@pytest.mark.xfail(
-    reason="test_schema_at copies text[:pos + max_length] for every prefix, "
-    "as linkify-it slices it. Quadratic in Python, where a slice is a copy.",
-    run=False,
-)
 @pytest.mark.parametrize("method_name", ["match", "test"])
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_should_not_hang_on_repeated_custom_schema_prefixes(method_name):
     # The validator rejects each prefix immediately.
     pattern = re.compile(r"[a-z0-9.]+", flags=re.IGNORECASE)
 
+    calls = []
+
     def validate(text, pos):
+        calls.append(pos)
         match = pattern.match(text, pos)
         return len(match.group(0)) if match else 0
 
@@ -205,6 +203,7 @@ def test_should_not_hang_on_repeated_custom_schema_prefixes(method_name):
     text = "skype:-" * (256 * 1024)
 
     assert not getattr(linkify, method_name)(text)
+    assert len(calls) == 256 * 1024
 
 
 # GHSA-h7gc-wg7m-9242: quadratic custom schema validator scans.
