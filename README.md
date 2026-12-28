@@ -208,24 +208,39 @@ print(linkify.match(sample)[0].text)
 # => https://latex.codecogs.com/svg.latex?x=\sqrt{\sqrt{\sqrt{\sqrt{\sqrt{x}}}}}
 ```
 
-## Differences from linkify-it 6.1.2
+## Differences from linkify-it v6
 
-`linkify-it-py v3` follows `linkify-it v6.1.2`.
-Results are the same, except where Python strings and regular expressions differ from JavaScript ones, and where linkify-it never returns.
+`linkify-it-py v3` follows `linkify-it v6`, except for differences in string and regex semantics, changes to avoid quadratic time, and fixes for infinite loops.
 
-Python strings are sequences of code points, while JavaScript strings are sequences of UTF-16 code units.
-A character outside the BMP, such as an emoji, counts once in Python and twice in JavaScript.
+### Text with characters outside the BMP
+
+Python counts code points, and JavaScript counts UTF-16 code units. This matters only for characters outside the BMP, such as emoji.
+
+| Area | linkify-it | linkify-it-py |
+| --- | --- | --- |
+| Match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
+| Length limits (`max_length` and others) | UTF-16 code units | Code points. An emoji counts as 1, not 2 |
+
+### Custom schemas and TLDs
+
+Only with `.add()` or `.tlds()`.
+
+| Area | linkify-it | linkify-it-py |
+| --- | --- | --- |
+| Callback arguments | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`. Use a closure for `self` |
+| Text passed to `validate` | `text.slice(0, pos + maxLength)` | Up to `max_length` characters before and after `pos`, to avoid quadratic time. `pos` is an index into it |
+| A callback that calls `.test()` or `.match()` of the same instance | Can miss later links, since the regexps share `lastIndex` | Misses no links |
+| Case-insensitive non-ASCII TLDs and schema names | `ß` and `ẞ`, `ſ` and `s`, `K` (Kelvin sign) and `k`, `ı` and `I` differ | These pairs match. No IANA TLD has them |
+| Empty schema name, `.add("", definition)` | .match() loops forever | Ignored, so no loop |
+| All schemas removed | `.test()` and `.match()` loop forever | No links |
+
+### Custom `REBuilder`
+
+Only with a `REBuilder` subclass that changes `get_fuzzy_url_host()`.
 
 | Area | linkify-it 6.1.2 | linkify-it-py |
 | --- | --- | --- |
-| Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
-| Arguments of schema callbacks | `validate(text, pos, self)`, `normalize(match, self)` | `validate(text, pos)`, `normalize(match)`; use a closure to access the `LinkifyIt` object |
-| Unit of length limits (`max_length`, 100 characters inside a `"` or `'` pair, 64 characters before the TLD of a link without a schema, and others) | UTF-16 code units | Code points; `http://a.com/"` + 51 emoji + `"x` is linked whole, while linkify-it stops at `http://a.com/` |
-| Case-insensitive matching of non-ASCII TLDs and schema names | A JavaScript regexp with `i` and without `u`; `ß` and `ẞ`, `ſ` and `s`, `K` (Kelvin sign) and `k`, `ı` and `I` are different | Python's `re`; these pairs match. No IANA TLD contains such characters |
-| Full host check with `---` enabled, from `get_fuzzy_url_host()` of a custom `REBuilder` | Searches `text.slice(index)` | Searches `text` from `index`, since a slice would take quadratic time; `^` and lookbehinds in the pattern see the text before `index` |
-| Text passed to a custom schema `validate` | `text.slice(0, pos + maxLength)` and `pos` | `text[start : pos + max_length]` with `start = max(0, pos - max_length)`, and `pos - start`, since a slice from 0 would take quadratic time; a validator does not see the text more than `max_length` characters before `pos` |
-| Rule with an empty schema name, `.add("", definition)` | Used by `.test()` and `.match_at_start()`; `.match()` never returns | Never used |
-| All schemas removed with `.add(schema, None)` | `.test()` and `.match()` never return | Return no links |
+| Full host check with `---` | Searches `text.slice(index)` | Searches `text` from `index`, to avoid quadratic time. `^` and lookbehinds see the text before `index` |
 
 ## API
 
