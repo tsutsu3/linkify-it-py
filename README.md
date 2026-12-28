@@ -38,6 +38,8 @@ or
 conda install -c conda-forge linkify-it-py
 ```
 
+To upgrade from v2, see the [migration guide](https://linkify-it-py.readthedocs.io/en/latest/migration.html).
+
 ## Usage examples
 
 ### Example 1. Simple use
