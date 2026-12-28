@@ -78,6 +78,17 @@ def _is_builtin(validate: Callable[[str, int], int]) -> bool:
 # linkify-it 6.1.2 src/linkifyit.ts
 # =============================================================================
 #: Recognition options for schemaless links.
+#:
+#: - ``fuzzy_link`` - Recognize URLs without ``http(s)://`` prefix. Default ``False``.
+#: - ``fuzzy_email`` - Recognize emails without ``mailto:`` prefix. Default ``True``.
+#: - ``fuzzy_ip`` - Allow IPs in fuzzy links. Can conflict with some texts, like
+#:   version numbers. Default ``False``.
+#: - ``---`` - Terminate link with ``---`` if it is considered a long dash. Default
+#:   ``False``.
+#: - ``tlds`` - Allowed TLDs list for fuzzy links. Replaces the default list when
+#:   set.
+#: - ``url_auth`` - Recognize authentication data in URLs. Default ``False``.
+#: - ``max_length`` - Maximum link length. Default ``10000``.
 LinkifyOptions = TypedDict(
     "LinkifyOptions",
     {
@@ -104,12 +115,18 @@ LinkifyOptions = TypedDict(
 # Codacy runs Pylint, which reports E0239 here.
 # pylint: disable-next=inherit-non-class
 class LinkifyConstructorOptions(LinkifyOptions, total=False):
+    """Options of :class:`LinkifyIt`, with an optional custom ``rebuilder``."""
+
     # Custom regular expression builder.
     rebuilder: REBuilder
 
 
 class SchemaOpts(_SchemaOptsRequired, total=False):
-    """Custom schema definition."""
+    """Custom schema definition.
+
+    ``validate(text, pos)`` returns the length of the matched tail, or ``0`` if
+    there is no match. See :meth:`LinkifyIt.add`.
+    """
 
     # Optional function to normalize `text` and `url` of matched result, for
     # example for `@twitter` mentions.
@@ -280,13 +297,20 @@ class LinkifyIt:
         before and after the end of the link prefix. ``pos`` is the index right
         after the prefix in that window.
 
+        ``normalize(match)`` can change ``match.text`` and ``match.url``.
+
+        Use a lower case ``schema``. The lookup uses ``str.lower()``.
+
         See `twitter mentions example
         <https://github.com/markdown-it/linkify-it/blob/master/examples/twitter.mjs>`_.
 
         Args:
-            schema: Rule name (fixed pattern prefix). A rule with an empty name
-                is never used.
+            schema: Rule name (fixed pattern prefix). ``test()``, ``match()``
+                and ``match_at_start()`` ignore a rule with an empty name.
             definition: Schema definition, or ``None`` to disable the rule.
+
+        Returns:
+            This instance.
         """
         # if not definition:
         # `{}` is false in Python but true in JavaScript.
@@ -311,8 +335,13 @@ class LinkifyIt:
     def set(self, options: LinkifyOptions | None = None) -> "LinkifyIt":
         """Set recognition options for links without schema.
 
+        Keys not in ``options`` keep their values.
+
         Args:
             options: Recognition options.
+
+        Returns:
+            This instance.
         """
         self._opts = {**self._opts, **(options or {})}
         self.re.set(
@@ -407,6 +436,9 @@ class LinkifyIt:
         tail exactly at given position. Returns length of found pattern (0 on
         fail).
 
+        ``schema`` is case-insensitive. A custom ``validate`` can call it to
+        reuse a built-in rule (see Example 4 in the README).
+
         Args:
             text: Text to scan.
             schema: Rule (schema) name.
@@ -434,8 +466,17 @@ class LinkifyIt:
         """Returns list of found link descriptions or ``None`` on fail. We
         strongly recommend to use :meth:`LinkifyIt.test` first, for best speed.
 
+        Links are in text order and do not overlap. Positions count code points.
+
         Args:
             text: Text to scan.
+
+        Example::
+
+            linkify = LinkifyIt()
+            links = linkify.match("See http://example.com and me@example.com")
+            print([m.url for m in links or []])
+            # => ['http://example.com', 'mailto:me@example.com']
         """
         result: list[Match] = []
         schema_re = self.re.get_schema_search()
@@ -658,6 +699,9 @@ class LinkifyIt:
         """Returns fully-formed (not fuzzy) link if it starts at the beginning
         of the string, and ``None`` otherwise.
 
+        Only links with a schema are checked. One space or punctuation character
+        can come before the link.
+
         Args:
             text: Text to scan.
         """
@@ -693,9 +737,14 @@ class LinkifyIt:
 
         If list is replaced, then exact match for 2-chars root zones will be checked.
 
+        Use ``linkify_it.tlds.TLDS`` for the full IANA list.
+
         Args:
-            list_tlds: List of TLDs.
+            list_tlds: List of TLDs, or one TLD.
             keep_old: Merge with current list if ``True`` (``False`` by default).
+
+        Returns:
+            This instance.
         """
         list_tlds = list_tlds if isinstance(list_tlds, list) else [list_tlds]
 
@@ -715,6 +764,9 @@ class LinkifyIt:
     def normalize(self, match: Match) -> None:
         """Default normalizer (if schema does not define its own).
 
+        It adds ``http://`` to links without a schema and ``mailto:`` to emails
+        without it.
+
         Args:
             match: Match to normalize.
         """
@@ -731,4 +783,5 @@ class LinkifyIt:
 
 
 def linkifyit(options: LinkifyConstructorOptions | None = None) -> LinkifyIt:
+    """Shortcut for ``LinkifyIt(options)``."""
     return LinkifyIt(options)
