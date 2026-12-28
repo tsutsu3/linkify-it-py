@@ -24,7 +24,7 @@ Why it's awesome:
 ## Python Version Support
 
 Tested on Python 3.10–3.15. The primary version for code coverage follows the latest
-[security phase](https://devguide.python.org/versions/) release (currently __3.12__).
+[security phase](https://devguide.python.org/versions/) release (currently __3.13__).
 
 ## Install
 
