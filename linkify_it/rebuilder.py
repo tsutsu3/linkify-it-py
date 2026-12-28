@@ -49,16 +49,36 @@ REBuilderOptions = TypedDict(
 
 
 class REBuilder:
-    """Builds the regexps of :class:`~linkify_it.LinkifyIt`."""
+    """Builds the regexps of :class:`~linkify_it.main.LinkifyIt`.
+
+    Each ``get_*`` method compiles its pattern once and keeps it in ``cache``.
+    :meth:`set` clears the cache.
+
+    To change the patterns, pass a subclass as the ``rebuilder`` option.
+    Override :meth:`get_path_extra` to add path rules, or :meth:`nested_pair_re`
+    to change the nesting depth. See Examples 5 and 6 in the README.
+
+    The ``src_*`` attributes are pattern sources (``str``). A custom ``validate``
+    can use them, as in Example 3.
+
+    Args:
+        opts: Options. ``LinkifyIt`` sets them.
+    """
 
     def __init__(self, opts: REBuilderOptions | None = None) -> None:
+        #: Any character.
         self.src_Any = SRC_ANY
+        #: Control characters (Cc).
         self.src_Cc = SRC_CC
+        #: Separators, such as spaces (Z).
         self.src_Z = SRC_Z
+        #: Punctuation (P).
         self.src_P = SRC_P
         # \p{\Z\P\Cc\CF} (white spaces + control + format + punctuation)
+        #: Separators, punctuation and control characters.
         self.src_ZPCc = "|".join([self.src_Z, self.src_P, self.src_Cc])
         # \p{\Z\Cc} (white spaces + control)
+        #: Separators and control characters.
         self.src_ZCc = "|".join([self.src_Z, self.src_Cc])
         self.cache: dict[str, re.Pattern[str]] = {}
         self.opts: REBuilderOptions = {
@@ -70,15 +90,22 @@ class REBuilder:
         self.opts = {**self.opts, **(opts or {})}
 
     def set(self, opts: REBuilderOptions | None = None) -> "REBuilder":
+        """Merge ``opts`` into the options and clear the cache."""
         self.opts = {**self.opts, **(opts or {})}
 
         self.cache = {}
         return self
 
     def escape_re(self, string: str) -> str:
+        """Escape the regexp special characters in ``string``."""
         return re.sub(r"[.?*+^$[\]\\(){}|-]", r"\\\g<0>", string)
 
     def nested_pair_re(self, open: str, close: str, depth: int = 4) -> str:
+        """Return the pattern source of an ``open`` and ``close`` pair.
+
+        Pairs nest up to ``depth`` levels. Each pair holds up to 1,000 characters
+        or nested pairs.
+        """
         open_re = self.escape_re(open)
         close_re = self.escape_re(close)
         atom = f"(?:(?!{self.src_ZCc}|{open_re}|{close_re}).)"
@@ -385,6 +412,10 @@ class REBuilder:
     # Hooks
 
     def get_path_extra(self) -> re.Pattern[str]:
+        """Extra path rules. Empty by default.
+
+        End a non-empty pattern with ``|``. Otherwise it joins the next rule.
+        """
         if self.cache.get("src_path_extra") is None:
             self.cache["src_path_extra"] = re.compile("", _FLAGS)
 
