@@ -8,5 +8,6 @@ maxdepth: 2
 caption: Contents
 ---
 migration
+benchmark
 linkify_it
 ```
