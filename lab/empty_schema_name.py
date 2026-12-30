@@ -1,4 +1,4 @@
-"""Compare a rule with an empty schema name with linkify-it 6.1.2.
+"""Compare a rule with an empty schema name with linkify-it 6.
 
 The rule's validator accepts one character after every position. The port
 never uses the rule. linkify-it uses it in test() and match_at_start(), and

@@ -1,4 +1,4 @@
-"""Port of linkify-it 6.1.2 examples/*.mjs.
+"""Port of linkify-it 6 examples/*.mjs.
 
 examples/twitter.mjs is covered by test_api_twitter_rule in test_apis.py.
 """

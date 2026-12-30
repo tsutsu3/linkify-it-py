@@ -1,4 +1,4 @@
-"""Linkifier, ported from linkify-it 6.1.2 ``src/linkifyit.ts``."""
+"""Linkifier, ported from linkify-it 6 ``src/linkifyit.ts``."""
 
 import re
 from collections.abc import Callable
@@ -75,7 +75,7 @@ def _is_builtin(validate: Callable[[str, int], int]) -> bool:
 
 
 # =============================================================================
-# linkify-it 6.1.2 src/linkifyit.ts
+# linkify-it 6 src/linkifyit.ts
 # =============================================================================
 #: Recognition options for schemaless links.
 #:

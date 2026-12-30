@@ -1,5 +1,5 @@
 %
-% Deliberate divergence from linkify-it 6.1.2. Each case gives the result this
+% Deliberate divergence from linkify-it 6. Each case gives the result this
 % port expects; test_upstream_parity.py checks that linkify-it gives a
 % different one. Keep in step with "Differences from linkify-it" in README.md.
 %
