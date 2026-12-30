@@ -218,7 +218,7 @@ class LinkifyIt:
                 self.re["src_auth"]
                 + "(?:localhost|(?:(?:"
                 + self.re["src_domain"]
-                + ")\\.)+"
+                + ")\\.){1,10}"
                 + self.re["src_domain_root"]
                 + ")"
                 + self.re["src_port"]
