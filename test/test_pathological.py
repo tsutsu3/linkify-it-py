@@ -87,7 +87,7 @@ def test_should_not_hang_on_schema_links_joined_by_punctuation():
 
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_many_punycode_host_candidates_complete_within_timeout():
-    # Check the scan across many URL candidates using the linkify-it 5.0.4 input.
+    # Check the scan across many URL candidates using the linkify-it 5.0.5 input.
     url_candidate = "http://" + "xn--aa." * 10 + "xn--aa_ "
     LinkifyIt().match(url_candidate * 30000)
 

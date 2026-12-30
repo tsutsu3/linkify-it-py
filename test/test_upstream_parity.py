@@ -1,4 +1,4 @@
-"""Run the port-only fixtures through linkify-it 5.0.4 as well.
+"""Run the port-only fixtures through linkify-it 5.0.5 as well.
 
 port_links.txt and port_not_links.txt must give the same results as
 linkify-it, and divergence_links.txt must give different ones, so that these

@@ -1,5 +1,5 @@
 %
-% Deliberate divergence from linkify-it 5.0.4. Each case gives the result this
+% Deliberate divergence from linkify-it 5.0.5. Each case gives the result this
 % port expects; test_upstream_parity.py checks that linkify-it gives a
 % different one. Keep in step with "Differences from linkify-it" in README.md.
 %
@@ -19,7 +19,7 @@ b.com
 
 %
 % Unicode 16.0 punctuation. The character classes are generated from newer
-% Unicode data than linkify-it 5.0.4 uses (15.1), so U+1B4E, added in 16.0,
+% Unicode data than linkify-it 5.0.5 uses (15.1), so U+1B4E, added in 16.0,
 % terminates a host here but not upstream.
 %
 a᭎b.com

@@ -122,7 +122,7 @@ def normalize(obj, match):
 linkify.add("@", {"validate": validate, "normalize": normalize})
 ```
 
-## Differences from linkify-it 5.0.4
+## Differences from linkify-it 5.0.5
 
 `linkify-it-py v2` follows `linkify-it v5`, but some results differ.
 
@@ -132,12 +132,9 @@ Their values are taken from `linkify-it v6`.
 The Unicode differences come from Python strings, which are sequences of code points rather than UTF-16 code units,
 and from character classes generated from newer Unicode data.
 
-| Area | linkify-it 5.0.4 | linkify-it-py |
+| Area | linkify-it 5.0.5 | linkify-it-py |
 | --- | --- | --- |
-| Labels before the TLD in links without a schema and emails without `mailto:` | No limit | At most 10; `a.b.c.d.e.f.g.h.i.j.example.com` is not linked |
 | Length after the schema prefix (built-in schemas, custom schemas with a regex validator) | No limit | 10,000 characters; longer links are cut |
-| `()`, `[]`, `{}` pair in a URL path | No limit | At most 1,000 characters inside; a longer pair ends the link before it |
-| `"` or `'` pair in a URL path | No limit | At most 100 characters inside; a longer pair ends the link before it |
 | Punctuation outside the BMP in a hostname, e.g. `a𐩐b.com` | Not a terminator; matches `a𐩐b.com` | Ends the hostname; matches `b.com` |
 | Unicode data | 15.1.0 | 16.0.0; 13 characters added in 16.0, e.g. U+1B4E, end a hostname |
 | Unit of match positions | UTF-16 code units (`😀 example.com` starts at 3) | Code points (starts at 2) |
