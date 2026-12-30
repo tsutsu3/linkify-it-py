@@ -77,7 +77,8 @@ def record_core(version: str, source: Path, output: Path) -> dict[str, object]:
             ],
             source,
         )
-        result = json.loads(raw.read_text())
+        # The sample paths include the location of the checkout.
+        result = json.loads(raw.read_text().replace(f"{source}/", ""))
 
     machine_info: dict[str, object] = result["machine_info"]
     machine_info.pop("node", None)
@@ -158,7 +159,6 @@ def write_environment(
         "",
         "Recorded with benchmark/record.py.",
         "",
-        "bench_core-*.json: stats.data (raw timings) and machine_info.node removed.",
         "bench_quadratic-*.txt: default options (--max-kb 32, all suites).",
     ]
     if label:
