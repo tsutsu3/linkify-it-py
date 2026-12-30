@@ -190,6 +190,23 @@ def test_host_label_limit(prefix, fuzzy_ip):
     assert linkify.match(prefix + "a." * 11 + "com") is None
 
 
+def test_match_skips_schemas_inside_of_found_links():
+    calls = []
+
+    def validate(self, text, pos):
+        calls.append(pos)
+        return 1
+
+    linkify = LinkifyIt().add("ftp:", {"validate": validate})
+    text = "http://a.com/ftp://a.com/ftp://a.com/"
+
+    matches = linkify.match(text)
+
+    assert matches is not None
+    assert [match.raw for match in matches] == [text]
+    assert calls == []
+
+
 @pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])
 @pytest.mark.parametrize("method_name", ["match", "test"])
 @pytest.mark.timeout(TIMEOUT_SECONDS)
