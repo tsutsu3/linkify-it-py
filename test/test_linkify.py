@@ -32,7 +32,7 @@ def test_links(number, line, expected):
     read_fixture_file(FIXTURE_PATH.joinpath("not_links.txt")),
 )
 def test_not_links(number, line, expected):
-    linkifyit = LinkifyIt()
+    linkifyit = LinkifyIt({"fuzzy_link": True, "fuzzy_ip": True})
 
     linkifyit.normalize = dummy
 

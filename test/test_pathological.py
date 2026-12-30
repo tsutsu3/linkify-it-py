@@ -13,18 +13,18 @@ MAX_LENGTH = 10000
 
 
 # =============================================================================
-# linkify-it 6.1.2 test/pathological.test.mjs
+# linkify-it 6 test/pathological.test.mjs
 # =============================================================================
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_should_not_hang_on_fuzzy_links_followed_by_an_email_marker():
     # ~1 MiB input
-    LinkifyIt().match("a.com " * 174762 + "@")
+    LinkifyIt({"fuzzy_link": True}).match("a.com " * 174762 + "@")
 
 
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_should_not_hang_on_fuzzy_emails_followed_by_a_link_marker():
     # ~1 MiB input
-    LinkifyIt().match("a@b.com " * 131071 + ".com")
+    LinkifyIt({"fuzzy_link": True}).match("a@b.com " * 131071 + ".com")
 
 
 @pytest.mark.timeout(TIMEOUT_SECONDS)
