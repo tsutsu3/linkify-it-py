@@ -240,7 +240,7 @@ Only with `.add()` or `.tlds()`.
 
 Only with a `REBuilder` subclass that changes `get_fuzzy_url_host()`.
 
-| Area | linkify-it 6.1.2 | linkify-it-py |
+| Area | linkify-it | linkify-it-py |
 | --- | --- | --- |
 | Full host check with `---` | Searches `text.slice(index)` | Searches `text` from `index`, to avoid quadratic time. `^` and lookbehinds see the text before `index` |
 

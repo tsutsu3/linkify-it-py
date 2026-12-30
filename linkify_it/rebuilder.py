@@ -1,4 +1,4 @@
-"""Regexp builder, ported from linkify-it 6.1.2 ``src/rebuilder.ts``.
+"""Regexp builder, ported from linkify-it 6 ``src/rebuilder.ts``.
 
 Each ``get_*`` method returns a compiled :class:`re.Pattern` and caches it in
 ``self.cache``. Patterns are put together from the ``.pattern`` of others, as

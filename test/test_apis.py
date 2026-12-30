@@ -5,7 +5,7 @@ import pytest
 from linkify_it import LinkifyIt, REBuilder
 from linkify_it.main import Match
 
-# Port of linkify-it 6.1.2 test/api.test.mjs ("API").
+# Port of linkify-it 6 test/api.test.mjs ("API").
 
 
 def test_api_extend_tlds():
@@ -454,7 +454,7 @@ def test_api_add_empty_definition():
         linkifyit.test("http://a.com")
 
 
-# The match windows are slices, as in linkify-it 6.1.2.
+# The match windows are slices, as in linkify-it 6.
 # `^` in a custom pattern matches at the start of the window.
 class LongMailNames(REBuilder):
     def get_mail_name(self):

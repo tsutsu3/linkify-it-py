@@ -1,4 +1,4 @@
-// A rule with an empty schema name in linkify-it 6.1.2, for
+// A rule with an empty schema name in linkify-it 6, for
 // lab/empty_schema_name.py.
 //
 // Usage: node lab/empty_schema_name.cjs <method>

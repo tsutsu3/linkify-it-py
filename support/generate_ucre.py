@@ -6,7 +6,7 @@ keeps linkify behavior consistent across supported Python versions.
 The classes follow the Unicode version of uc.micro, which linkify-it uses.
 Run this script with a CPython version whose ``unicodedata`` matches that
 Unicode version. Use CPython 3.15 for Unicode 17.0.0 (uc.micro 3.0.0,
-linkify-it 6.1.2).
+linkify-it 6).
 
     uv run --no-project --python 3.15 python support/generate_ucre.py
 """
