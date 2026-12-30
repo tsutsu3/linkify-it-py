@@ -1,5 +1,34 @@
 # Change Log
 
+## v3.0.0 (2026-12-30)
+
+Port of linkify-it 6.1.2. This release has breaking changes. To upgrade from v2, see the [migration guide](https://linkify-it-py.readthedocs.io/en/latest/migration.html).
+
+Breaking changes ([#100](https://github.com/tsutsu3/linkify-it-py/pull/100)):
+
+- `LinkifyIt()` takes only the options. Register schemas with `.add()`
+- `fuzzy_link` is now `False` by default. Links without `http(s)://` need `fuzzy_link`
+- Credentials in URLs, such as `http://user:pass@example.com`, need the new `url_auth` option
+- `validate` and `normalize` no longer get the `LinkifyIt` instance
+- `validate` must be a callable. Regex, string and alias rules are removed
+- `validate` gets a window of the text around the prefix, not the whole text ([#107](https://github.com/tsutsu3/linkify-it-py/pull/107))
+- Links without a schema cannot have a port
+- `linkify.re` is now a `REBuilder`, not a dict
+- Remove `pretest()`, `SchemaError` and `linkify_it.ucre`
+- Rename the arguments of `test_schema_at()` to `text, schema, pos`
+
+New:
+
+- Add the `url_auth`, `max_length`, `tlds` and `rebuilder` options
+- Add `REBuilder` to customize the regexps, and the `linkifyit()` shortcut
+- Update `linkify_it.tlds.TLDS` to the IANA list of 2026-12-30
+- Recognize IPv6 hosts in URLs and in `mailto:` links
+
+Performance (see the [benchmark](https://linkify-it-py.readthedocs.io/en/latest/benchmark.html)):
+
+- `match()` is about 4 to 6 times faster on the sample texts, and `test()` about 2.5 to 5 times
+- The first `match()` in a process is slower, about 54 ms instead of 18 ms
+
 ## v2.2.3 (2026-12-19)
 
 Security release: `LinkifyIt.match()` and `LinkifyIt.test()` were quadratic on input like `a$a.a$a.a$a....`.
