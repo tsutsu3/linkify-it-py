@@ -1,0 +1,12 @@
+linkify-it-py 3.0.0 (dev) (commit cf24f39fd6f3ff994d243e60471d75193052c94c (with uncommitted changes))
+Measured: 2026-12-28T22:19:27.786914+09:00
+
+CPU     : AMD Ryzen 5 5600 6-Core Processor
+OS      : Linux 5.15.167.4-microsoft-standard-WSL2
+Python  : uv-managed CPython 3.10.21, 3.11.16, 3.12.14, 3.13.18, 3.14.7, 3.15.3
+Packages: pytest-benchmark, markdown-it-py 4.4.0
+
+Recorded with benchmark/record.py.
+
+bench_quadratic-*.txt: default options (--max-kb 32, all suites).
+bench_quadratic-*.txt: the version in the header is __version__ (2.2.3).

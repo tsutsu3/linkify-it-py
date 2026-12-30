@@ -13,6 +13,7 @@ needs to be installed. The measured code is the checkout given by ``--source``.
 
 Usage::
     python benchmark/record.py benchmark/results/v3.0.0
+    python benchmark/record.py benchmark/results/v3.0.0 --label "3.0.0 (dev)"
 """
 
 import argparse
@@ -143,10 +144,11 @@ def write_environment(
     pythons: list[str],
     linkify_version: str,
     markdown_it_version: str,
+    label: str | None,
 ) -> None:
-    """Write ``environment.txt``."""
+    """Write ``environment.txt``. ``label`` replaces ``linkify_version``."""
     lines = [
-        f"linkify-it-py {linkify_version} (commit {commit(source)})",
+        f"linkify-it-py {label or linkify_version} (commit {commit(source)})",
         f"Measured: {datetime.datetime.now(ZoneInfo('Asia/Tokyo')).isoformat()}",
         "",
         f"CPU     : {cpu_name()}",
@@ -159,6 +161,11 @@ def write_environment(
         "bench_core-*.json: stats.data (raw timings) and machine_info.node removed.",
         "bench_quadratic-*.txt: default options (--max-kb 32, all suites).",
     ]
+    if label:
+        lines.append(
+            f"bench_quadratic-*.txt: the version in the header is __version__"
+            f" ({linkify_version})."
+        )
     (output / "environment.txt").write_text("\n".join(lines) + "\n")
 
 
@@ -179,6 +186,10 @@ def main() -> None:
         nargs="+",
         default=PYTHON_VERSIONS,
         help=f"Python versions (default: {' '.join(PYTHON_VERSIONS)})",
+    )
+    parser.add_argument(
+        "--label",
+        help="linkify-it-py version for environment.txt (default: __version__)",
     )
     args = parser.parse_args()
 
@@ -205,6 +216,7 @@ def main() -> None:
         pythons,
         header_value(quadratic, "linkify-it-py"),
         header_value(quadratic, "markdown-it-py"),
+        args.label,
     )
     print(f"Wrote {output}")
 
