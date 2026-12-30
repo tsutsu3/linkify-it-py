@@ -87,7 +87,7 @@ def test_should_not_hang_on_schema_links_joined_by_punctuation():
 
 @pytest.mark.timeout(TIMEOUT_SECONDS)
 def test_many_punycode_host_candidates_complete_within_timeout():
-    # Check the scan across many URL candidates using the linkify-it 5.0.4 input.
+    # Check the scan across many URL candidates using the linkify-it 5.0.5 input.
     url_candidate = "http://" + "xn--aa." * 10 + "xn--aa_ "
     LinkifyIt().match(url_candidate * 30000)
 
@@ -168,8 +168,17 @@ def test_should_not_hang_on_symbol_separated_fuzzy_hosts_with_long_labels():
 
 
 @pytest.mark.parametrize("fuzzy_ip", [False, True])
-@pytest.mark.parametrize("prefix", ["", "user@"], ids=["fuzzy-link", "fuzzy-email"])
-def test_fuzzy_host_label_limit(prefix, fuzzy_ip):
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        pytest.param("", id="fuzzy-link"),
+        pytest.param("http://", id="http-url"),
+        pytest.param("//", id="protocol-relative-url"),
+        pytest.param("user@", id="fuzzy-email"),
+        pytest.param("mailto:user@", id="mailto-link"),
+    ],
+)
+def test_host_label_limit(prefix, fuzzy_ip):
     # The ten-label limit excludes the TLD.
     linkify = LinkifyIt(options={"fuzzy_ip": fuzzy_ip})
 
@@ -181,14 +190,21 @@ def test_fuzzy_host_label_limit(prefix, fuzzy_ip):
     assert linkify.match(prefix + "a." * 11 + "com") is None
 
 
-@pytest.mark.parametrize("prefix", ["http://", "//", "mailto:user@"])
-def test_fuzzy_host_label_limit_does_not_apply_to_schema_links(prefix):
-    text = prefix + "a." * 11 + "com"
+def test_match_skips_schemas_inside_of_found_links():
+    calls = []
 
-    matches = LinkifyIt().match(text)
+    def validate(self, text, pos):
+        calls.append(pos)
+        return 1
+
+    linkify = LinkifyIt().add("ftp:", {"validate": validate})
+    text = "http://a.com/ftp://a.com/ftp://a.com/"
+
+    matches = linkify.match(text)
 
     assert matches is not None
     assert [match.raw for match in matches] == [text]
+    assert calls == []
 
 
 @pytest.mark.parametrize("use_compiled_regex", [False, True], ids=["str", "re.Pattern"])

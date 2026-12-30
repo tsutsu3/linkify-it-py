@@ -218,7 +218,7 @@ class LinkifyIt:
                 self.re["src_auth"]
                 + "(?:localhost|(?:(?:"
                 + self.re["src_domain"]
-                + ")\\.)+"
+                + ")\\.){1,10}"
                 + self.re["src_domain_root"]
                 + ")"
                 + self.re["src_port"]
@@ -586,26 +586,9 @@ class LinkifyIt:
         if not len(text):
             return None
 
-        # Collect every hit of each pattern in one pass over the whole text.
-        schemed = []
+        # Collect every fuzzy hit of each pattern in one pass over the whole text.
         fuzzy_link = []
         fuzzy_email = []
-
-        # scan for links with schema
-        if re.search(self.re["schema_test"], text, flags=re.IGNORECASE):
-            matched_iter = re.finditer(
-                self.re["schema_search"], text, flags=re.IGNORECASE
-            )
-            for matched in matched_iter:
-                length = self.test_schema_at(text, matched.group(2), matched.end(0))
-                if length:
-                    schemed.append(
-                        _Candidate(
-                            matched.group(2),
-                            matched.start(0) + len(matched.group(1)),
-                            matched.start(0) + len(matched.group(0)) + length,
-                        )
-                    )
 
         if self._opts.get("fuzzy_link") and self._compiled.get("http:"):
             # guess schemaless links
@@ -639,15 +622,41 @@ class LinkifyIt:
 
         # Merge the three streams, which are each already sorted by position,
         # dropping candidates that overlap a match already emitted.
-        indexes = [0, 0, 0]
+        indexes = [0, 0]
         result = []
         last_index = 0
+        schemed = None
+        schemed_done = False
+        schemed_pos = 0
+
+        # Validate schemas on demand, to skip those inside of already found links
+        def next_schemed():
+            nonlocal schemed_pos
+            schema_re = re.compile(self.re["schema_search"], flags=re.IGNORECASE)
+            while True:
+                m = schema_re.search(text, schemed_pos)
+                if not m:
+                    return None
+
+                schemed_pos = m.end()
+                index = m.start() + len(m.group(1))
+                if index < last_index:
+                    continue
+
+                length = self.test_schema_at(text, m.group(2), schemed_pos)
+                if length:
+                    return _Candidate(m.group(2), index, schemed_pos + length)
 
         while True:
+            # No more links with schema once `schemed_done` is set
+            if not schemed_done and (schemed is None or schemed.index < last_index):
+                schemed = next_schemed()
+                schemed_done = schemed is None
+
             candidates = [
-                _at(schemed, indexes[0]),
-                _at(fuzzy_email, indexes[1]),
-                _at(fuzzy_link, indexes[2]),
+                schemed,
+                _at(fuzzy_email, indexes[0]),
+                _at(fuzzy_link, indexes[1]),
             ]
 
             candidate = _choose(_choose(candidates[0], candidates[1]), candidates[2])
@@ -656,11 +665,11 @@ class LinkifyIt:
                 break
 
             if candidate is candidates[0]:
-                indexes[0] += 1
+                schemed = None
             elif candidate is candidates[1]:
-                indexes[1] += 1
+                indexes[0] += 1
             else:
-                indexes[2] += 1
+                indexes[1] += 1
 
             if candidate.index < last_index:
                 continue
